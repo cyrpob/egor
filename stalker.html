@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Может бать сталкер</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #1a0a0a, #3a1515, #2b2b2b);
+    background-attachment: fixed;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    color: #e8e8f5;
+  }
+  .game {
+    width: 100%;
+    max-width: 520px;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 24px;
+    padding: 24px;
+    backdrop-filter: blur(16px);
+    box-shadow: 0 25px 60px rgba(0,0,0,0.6);
+  }
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .back {
+    color: #9a9ab8;
+    text-decoration: none;
+    font-size: 14px;
+  }
+  .back:hover { color: #ff6b6b; }
+  .title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #ff6b6b;
+  }
+  .location {
+    text-align: center;
+    font-size: 22px;
+    font-weight: 700;
+    padding: 14px;
+    background: linear-gradient(135deg, #751717, #a45555);
+    border-radius: 14px;
+    margin-bottom: 14px;
+  }
+  .description {
+    background: rgba(164, 85, 85, 0.3);
+    border-left: 4px solid #a45555;
+    border-radius: 10px;
+    padding: 16px;
+    font-size: 15px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    margin-bottom: 16px;
+    min-height: 140px;
+  }
+  .choices {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .choice-btn {
+    background: #4a4a4a;
+    color: #fff;
+    border: 2px solid #5a5a5a;
+    border-radius: 12px;
+    padding: 14px 20px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all .2s;
+    text-align: left;
+  }
+  .choice-btn:hover {
+    background: #5a5a5a;
+    border-color: #ff6b6b;
+    transform: translateX(4px);
+  }
+  .choice-btn.newgame {
+    background: #8B0000;
+    border-color: #A00000;
+    text-align: center;
+  }
+  .choice-btn.info {
+    background: #1E3A5F;
+    border-color: #2A4A7F;
+    font-size: 13px;
+    text-align: center;
+  }
+  .footer {
+    text-align: center;
+    margin-top: 16px;
+    font-size: 12px;
+    color: #6a6a8a;
+  }
+</style>
+</head>
+<body>
+<div class="game">
+  <div class="topbar">
+    <a href="index.html" class="back">← На главную</a>
+    <div class="title">☢️ Может бать сталкер</div>
+    <div style="width:80px"></div>
+  </div>
+
+  <div class="location" id="location">🚪 Начало</div>
+  <div class="description" id="description"></div>
+  <div class="choices" id="choices"></div>
+
+  <div class="footer">Локации: 0-Начало, 1-Берлога, 2-Бар, 3-Выход, 4-Чёрный ход, 5-Лаборатория</div>
+</div>
+
+<script>
+// ===== ДАННЫЕ ЛОКАЦИЙ =====
+const LOCATIONS = {
+  0: {
+    name: "🚪 Начало",
+    desc: "Вы стоите на краю Зоны Отчуждения. Вокруг простирается заброшенная территория.\n\nПеред вами три пути:\n• СЛЕВА: заброшенная конструкция\n• ПО ЦЕНТРУ: бродяга машет рукой\n• СПРАВА: воздух колышется от жары"
+  },
+  1: {
+    name: "🏠 Берлога сёмы",
+    desc: "Берлога Сёмы Косого — укрытие опытного сталкера.\n\nЧто вокруг:\n• СЛЕВА: видна лаборатория\n• ПО ЦЕНТРУ: зелёное озеро с пузырями\n• СПРАВА: бар '100 рентген'"
+  },
+  2: {
+    name: "🍺 Бар '100 грамм'",
+    desc: "Бар '100 грамм' — легендарное место встреч сталкеров.\n\nВнутри:\n• СЛЕВА: бармен протирает стаканы\n• ПО ЦЕНТРУ: группа сталкеров\n• СПРАВА: подозрительные типы"
+  },
+  3: {
+    name: "🥾 Выход из бара",
+    desc: "Вы вышли из бара с экипировкой.\n\nКуда идти:\n• СЛЕВА: лаборатория\n• ПО ЦЕНТРУ: болото\n• СПРАВА: вернуться к Семе"
+  },
+  4: {
+    name: "⚫ Чёрный ход",
+    desc: "Тёмный переулок за баром.\n\nНищие сталкеры предлагают сделку:\n• СЛЕВА: отказаться\n• ПО ЦЕНТРУ: принять помощь\n• СПРАВА: взять ключ"
+  },
+  5: {
+    name: "🔬 Лаборатория X-18",
+    desc: "Заброшенная лаборатория X-18.\n\nВаши действия:\n• СЛЕВА: исследовать глубже\n• ПО ЦЕНТРУ: обыскать всё\n• СПРАВА: выйти"
+  }
+};
+
+// ===== ЛОГИКА ПЕРЕХОДОВ =====
+// Каждый выбор: { next: номер локации, msg: текст сообщения }
+const TRANSITIONS = {
+  0: {
+    left:   { next: 0, msg: "Тебя выкинуло за забор. Возвращаешься в начало." },
+    center: { next: 1, msg: "Это был Сёма Косой. Он протянул бутер, и мне захотелось идти дальше." },
+    right:  { next: 0, msg: "Аномалия 'Электро' заставила тебя светиться. Ты погиб." }
+  },
+  1: {
+    left:   { next: 0, msg: "Вы видите лабораторию вдалеке. Возвращаетесь к началу." },
+    center: { next: 0, msg: "Болото неприступное. Приходится вернуться." },
+    right:  { next: 2, msg: "О, бар! Идем туда." }
+  },
+  2: {
+    left:   { next: 0, msg: "Вы стали зависимым от барной атмосферы. Зависаете в баре днями напролет." },
+    center: { next: 3, msg: "Купили сапоги и противогаз. Выходим из бара." },
+    right:  { next: 4, msg: "Нищие провели тебя черным ходом в лабораторию." }
+  },
+  3: {
+    left:   { next: 0, msg: "Ты видишь лабораторию. Защита не пройдена, тебя убивает разрядом." },
+    center: { next: 5, msg: "Снаряжение позволяет пройти через болото. Идешь к лаборатории." },
+    right:  { next: 1, msg: "Возвращаешься в убежище Семы." }
+  },
+  4: {
+    left:   { next: 0, msg: "Они кинули тебя. Возвращаешься к началу." },
+    center: { next: 0, msg: "Ты нашёл артефакт 'Носок удачи'. Тебе достаточно и ты вышел из Зоны." },
+    right:  { next: 5, msg: "Они дали тебе ключ от лаборатории." }
+  },
+  5: {
+    left:   { next: 0, msg: "Ты попал в секретную комнату лаборатории. Твоё желание было исполнено!" },
+    center: { next: 0, msg: "Ты исследовал всю лабораторию. Нашел ценные данные." },
+    right:  { next: 0, msg: "Ты вышел из лаборатории живым и невредимым." }
+  }
+};
+
+const CHOICE_LABELS = {
+  left:   "← пойти на лево",
+  center: "↑ пойти по середине",
+  right:  "→ пойти на право"
+};
+
+// ===== СОСТОЯНИЕ =====
+let currentLocation = 0;
+
+const $location = document.getElementById('location');
+const $description = document.getElementById('description');
+const $choices = document.getElementById('choices');
+
+// ===== ОТРИСОВКА =====
+function render() {
+  const loc = LOCATIONS[currentLocation];
+  $location.textContent = loc.name;
+  $description.textContent = loc.desc;
+
+  $choices.innerHTML = '';
+
+  // Кнопки выбора
+  ['left', 'center', 'right'].forEach(dir => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = CHOICE_LABELS[dir];
+    btn.onclick = () => choose(dir);
+    $choices.appendChild(btn);
+  });
+
+  // Кнопка новая игра
+  const newBtn = document.createElement('button');
+  newBtn.className = 'choice-btn newgame';
+  newBtn.textContent = '🔄 Новая игра';
+  newBtn.onclick = () => {
+    currentLocation = 0;
+    render();
+  };
+  $choices.appendChild(newBtn);
+
+  // Кнопка информация
+  const infoBtn = document.createElement('button');
+  infoBtn.className = 'choice-btn info';
+  infoBtn.textContent = 'ℹ️ Информация';
+  infoBtn.onclick = () => {
+    alert(
+      "Игра 'Может бать сталкер'\n\n" +
+      "Управление:\n" +
+      "- Выбирайте направление кнопками\n" +
+      "- Каждый выбор ведет к разным последствиям\n" +
+      "- Цель: исследовать все локации\n\n" +
+      "Локации: 0-Начало, 1-Берлога, 2-Бар, 3-Выход, 4-Чёрный ход, 5-Лаборатория"
+    );
+  };
+  $choices.appendChild(infoBtn);
+}
+
+// ===== ВЫБОР =====
+function choose(dir) {
+  const trans = TRANSITIONS[currentLocation][dir];
+  if (!trans) return;
+
+  // Показываем сообщение (как messagebox)
+  setTimeout(() => {
+    alert(trans.msg);
+    currentLocation = trans.next;
+    render();
+  }, 50);
+}
+
+// ===== СТАРТ =====
+render();
+</script>
+</body>
+</html>

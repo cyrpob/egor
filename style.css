@@ -183,3 +183,19 @@ textarea::placeholder { color: #6a6a8a; }
   .btn { width: 100%; }
   .header h1 { font-size: 19px; }
 }
+.play-link {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 12px;
+  padding: 10px 16px;
+  color: #e8e8f5;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+  transition: transform .15s, background .2s;
+  white-space: nowrap;
+}
+.play-link:hover {
+  transform: scale(1.05);
+  background: rgba(255,255,255,0.14);
+}

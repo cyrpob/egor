@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Генератор картинок 🎨</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    background-attachment: fixed;
+    min-height: 100vh;
+    color: #e8e8f5;
+    padding: 24px 16px;
+  }
+
+  .app {
+    max-width: 820px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .back {
+    color: #9a9ab8;
+    text-decoration: none;
+    font-size: 14px;
+  }
+  .back:hover { color: #c9b8ff; }
+  .topbar h1 { font-size: 22px; font-weight: 700; }
+  .topbar p { font-size: 13px; color: #9a9ab8; }
+
+  .panel, .canvas-card {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    padding: 20px;
+    backdrop-filter: blur(16px);
+  }
+
+  .label {
+    display: block;
+    font-size: 13px;
+    color: #9a9ab8;
+    margin-bottom: 8px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+
+  textarea {
+    width: 100%;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 12px 14px;
+    color: #e8e8f5;
+    font-size: 15px;
+    font-family: inherit;
+    resize: vertical;
+    outline: none;
+    transition: border-color .2s;
+  }
+  textarea:focus { border-color: #7c5cff; }
+  textarea::placeholder { color: #6a6a8a; }
+
+  .row {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    border: none;
+    border-radius: 12px;
+    padding: 12px 20px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform .15s, opacity .15s, box-shadow .2s;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .btn.primary {
+    background: linear-gradient(135deg, #7c5cff, #ff6b9d);
+    color: #fff;
+    box-shadow: 0 8px 20px rgba(124,92,255,0.35);
+  }
+  .btn.ghost {
+    background: rgba(255,255,255,0.08);
+    color: #e8e8f5;
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .btn.tiny {
+    background: rgba(255,255,255,0.1);
+    color: #e8e8f5;
+    padding: 6px 12px;
+    font-size: 13px;
+    border-radius: 10px;
+  }
+
+  .canvas-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+
+  canvas {
+    display: block;
+    border-radius: 16px;
+    border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    max-width: 100%;
+    height: auto;
+    background: #14142a;
+  }
+
+  .canvas-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 14px;
+    font-size: 13px;
+    color: #9a9ab8;
+  }
+  .badge {
+    background: rgba(124,92,255,0.2);
+    color: #c9b8ff;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-weight: 600;
+    font-size: 12px;
+  }
+
+  .footer {
+    text-align: center;
+    font-size: 12px;
+    color: #6a6a8a;
+    padding: 8px 0;
+  }
+
+  @media (max-width: 520px) {
+    .row { flex-direction: column; }
+    .btn { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <a href="index.html" class="back">← На главную</a>
+    <div>
+      <h1>🎨 Генератор картинок</h1>
+      <p>Без ключей • без интернета • всё в браузере</p>
+    </div>
+  </div>
+
+  <section class="panel">
+    <label class="label">Опиши картинку (любой текст)</label>
+    <textarea id="prompt" rows="2"
+      placeholder="Например: «заброшенный маяк на краю мира» или «космический кит»"></textarea>
+
+    <div class="row">
+      <button id="randomBtn" class="btn ghost">🎲 Случайный запрос</button>
+      <button id="generateBtn" class="btn primary">✨ Сгенерировать</button>
+    </div>
+
+    <div class="meta">
+      <span id="status">Готов к работе</span>
+      <span id="seedBadge" class="badge">seed: —</span>
+    </div>
+  </section>
+
+  <section class="canvas-card">
+    <canvas id="canvas" width="600" height="600"></canvas>
+    <div class="canvas-actions">
+      <button id="downloadBtn" class="btn tiny" disabled>⬇️ Скачать PNG</button>
+      <button id="copySeedBtn" class="btn tiny" disabled>📋 Копировать seed</button>
+    </div>
+  </section>
+
+  <div class="footer">
+    Процедурная генерация • Canvas 2D • без внешних API
+  </div>
+
+</div>
+
+<script>
+// =====================================================
+//  ПРОЦЕДУРНЫЙ ГЕНЕРАТОР КАРТИНОК
+//  Детерминированный: одинаковый текст → одинаковая картинка
+// =====================================================
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const promptEl = document.getElementById('prompt');
+const generateBtn = document.getElementById('generateBtn');
+const randomBtn = document.getElementById('randomBtn');
+const downloadBtn = document.getElementById('downloadBtn');
+const copySeedBtn = document.getElementById('copySeedBtn');
+const statusEl = document.getElementById('status');
+const seedBadge = document.getElementById('seedBadge');
+
+const W = canvas.width;
+const H = canvas.height;
+
+// ---------- Хеш строки → 32-битное число ----------
+function hashString(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+// ---------- Генератор случайных чисел (mulberry32) ----------
+function makeRng(seed) {
+  let a = seed >>> 0;
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- Палитры ----------
+const PALETTES = [
+  ['#0f0c29', '#302b63', '#24243e', '#7c5cff', '#ff6b9d', '#ffd166'],
+  ['#1a0a0a', '#3a1515', '#2b2b2b', '#ff6b6b', '#ffa94d', '#ffe066'],
+  ['#0a1a1a', '#153a3a', '#0f2b2b', '#4ecdc4', '#95e1d3', '#fce38a'],
+  ['#1a1a0a', '#3a3a15', '#2b2b0f', '#a8e063', '#f4d03f', '#ff9a3c'],
+  ['#1a0a1a', '#3a153a', '#2b0f2b', '#c77dff', '#ff6b9d', '#ffd6e0'],
+  ['#0a0a1a', '#15153a', '#0f0f2b', '#4d96ff', '#6bcbff', '#a0e7e5'],
+  ['#1a0f0a', '#3a2515', '#2b1a0f', '#ff9a3c', '#ff6b6b', '#ffe066'],
+  ['#0a1a0f', '#153a25', '#0f2b1a', '#2ecc71', '#a8e063', '#f4d03f']
+];
+
+// ---------- Случайные запросы ----------
+const RANDOM_PROMPTS = [
+  'заброшенный маяк на краю мира',
+  'космический кит',
+  'город будущего в тумане',
+  'лес из светящихся грибов',
+  'закат над океаном',
+  'робот-садовник',
+  'северное сияние',
+  'подводный храм',
+  'поезд в звёздном небе',
+  'дракон из облаков',
+  'цветущая пустыня',
+  'механическая птица',
+  'лунный сад',
+  'кристальная пещера',
+  'мост между мирами',
+  'часы времени',
+  'дерево жизни',
+  'огненный феникс',
+  'ледяной дворец',
+  'портал в иной мир'
+];
+
+// ---------- Основная функция генерации ----------
+function generateArt(promptText) {
+  const text = (promptText || '').trim();
+  if (!text) {
+    statusEl.textContent = 'Введи описание или нажми «Случайный запрос»';
+    return;
+  }
+
+  const seed = hashString(text);
+  const rng = makeRng(seed);
+
+  // Выбор палитры на основе seed
+  const palette = PALETTES[Math.floor(rng() * PALETTES.length)];
+  const [c1, c2, c3, c4, c5, c6] = palette;
+
+  // Очистка
+  ctx.clearRect(0, 0, W, H);
+
+  // ---------- 1. Фон: градиент ----------
+  const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+  const angle = rng() * Math.PI * 2;
+  bgGrad.addColorStop(0, c1);
+  bgGrad.addColorStop(0.5, c2);
+  bgGrad.addColorStop(1, c3);
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // ---------- 2. Звёзды / точки ----------
+  const starCount = 60 + Math.floor(rng() * 120);
+  for (let i = 0; i < starCount; i++) {
+    const x = rng() * W;
+    const y = rng() * H;
+    const r = rng() * 2 + 0.3;
+    const alpha = rng() * 0.8 + 0.2;
+    ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ---------- 3. Крупные светящиеся круги (планеты/солнца) ----------
+  const orbCount = 2 + Math.floor(rng() * 4);
+  for (let i = 0; i < orbCount; i++) {
+    const x = rng() * W;
+    const y = rng() * H;
+    const r = 40 + rng() * 160;
+    const color = [c4, c5, c6][Math.floor(rng() * 3)];
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, color + 'cc');
+    grad.addColorStop(0.5, color + '44');
+    grad.addColorStop(1, color + '00');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ---------- 4. Волны / линии ----------
+  const waveCount = 3 + Math.floor(rng() * 5);
+  for (let w = 0; w < waveCount; w++) {
+    const yBase = rng() * H;
+    const amp = 20 + rng() * 80;
+    const freq = 0.005 + rng() * 0.02;
+    const phase = rng() * Math.PI * 2;
+    const color = [c4, c5, c6][Math.floor(rng() * 3)];
+    ctx.strokeStyle = color + '88';
+    ctx.lineWidth = 1 + rng() * 3;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 4) {
+      const y = yBase + Math.sin(x * freq + phase) * amp;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  // ---------- 5. Геометрические фигуры ----------
+  const shapeCount = 4 + Math.floor(rng() * 8);
+  for (let i = 0; i < shapeCount; i++) {
+    const x = rng() * W;
+    const y = rng() * H;
+    const size = 20 + rng() * 100;
+    const color = [c4, c5, c6][Math.floor(rng() * 3)];
+    const alpha = 0.1 + rng() * 0.4;
+    const type = Math.floor(rng() * 4);
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rng() * Math.PI * 2);
+    ctx.globalAlpha = alpha;
+
+    if (type === 0) {
+      // Круг
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(0, 0, size / 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (type === 1) {
+      // Квадрат
+      ctx.fillStyle = color;
+      ctx.fillRect(-size / 2, -size / 2, size, size);
+    } else if (type === 2) {
+      // Треугольник
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, -size / 2);
+      ctx.lineTo(size / 2, size / 2);
+      ctx.lineTo(-size / 2, size / 2);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // Кольцо
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2 + rng() * 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, size / 2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // ---------- 6. Центральный акцент (композиция) ----------
+  const cx = W / 2 + (rng() - 0.5) * 100;
+  const cy = H / 2 + (rng() - 0.5) * 100;
+  const cr = 60 + rng() * 100;
+  const accentColor = c5;
+
+  // Свечение
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, cr * 2);
+  glow.addColorStop(0, accentColor + 'aa');
+  glow.addColorStop(0.4, accentColor + '33');
+  glow.addColorStop(1, accentColor + '00');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, cr * 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Ядро
+  ctx.fillStyle = accentColor;
+  ctx.beginPath();
+  ctx.arc(cx, cy, cr * 0.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // ---------- 7. Лучи ----------
+  const rayCount = 8 + Math.floor(rng() * 12);
+  ctx.strokeStyle = accentColor + '66';
+  ctx.lineWidth = 1 + rng() * 2;
+  for (let i = 0; i < rayCount; i++) {
+    const a = (i / rayCount) * Math.PI * 2 + rng() * 0.3;
+    const len = cr * (0.8 + rng() * 0.8);
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * cr * 0.5, cy + Math.sin(a) * cr * 0.5);
+    ctx.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
+    ctx.stroke();
+  }
+
+  // ---------- 8. Виньетка ----------
+  const vignette = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.8);
+  vignette.addColorStop(0, 'rgba(0,0,0,0)');
+  vignette.addColorStop(1, 'rgba(0,0,0,0.5)');
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, W, H);
+
+  // ---------- 9. Подпись seed ----------
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.font = '12px monospace';
+  ctx.fillText('seed: ' + seed, 12, H - 12);
+
+  // Обновление UI
+  seedBadge.textContent = 'seed: ' + seed;
+  statusEl.textContent = `✅ Готово: «${text.slice(0, 40)}${text.length > 40 ? '…' : ''}»`;
+  downloadBtn.disabled = false;
+  copySeedBtn.disabled = false;
+  canvas.dataset.seed = seed;
+}
+
+// ---------- Скачивание ----------
+function downloadImage() {
+  const link = document.createElement('a');
+  link.download = `art_${canvas.dataset.seed || Date.now()}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+// ---------- Копирование seed ----------
+async function copySeed() {
+  const seed = canvas.dataset.seed;
+  if (!seed) return;
+  try {
+    await navigator.clipboard.writeText(seed);
+    copySeedBtn.textContent = '✅ Скопировано';
+    setTimeout(() => copySeedBtn.textContent = '📋 Копировать seed', 1800);
+  } catch {
+    alert('seed: ' + seed);
+  }
+}
+
+// ---------- Случайный запрос ----------
+function randomPrompt() {
+  const p = RANDOM_PROMPTS[Math.floor(Math.random() * RANDOM_PROMPTS.length)];
+  promptEl.value = p;
+  generateArt(p);
+}
+
+// ---------- Обработчики ----------
+generateBtn.addEventListener('click', () => generateArt(promptEl.value));
+randomBtn.addEventListener('click', randomPrompt);
+downloadBtn.addEventListener('click', downloadImage);
+copySeedBtn.addEventListener('click', copySeed);
+
+promptEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) generateArt(promptEl.value);
+});
+
+// Стартовая картинка
+generateArt('заброшенный маяк на краю мира');
+</script>
+</body>
+</html>

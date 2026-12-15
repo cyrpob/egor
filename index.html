@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Сказочник — ИИ-агент по историям</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="header">
+    <div class="logo">📖</div>
+    <div>
+      <h1>Сказочник</h1>
+      <p>ИИ-агент • истории от 300 слов</p>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- Панель управления -->
+    <section class="panel">
+      <label class="label">Тема или фраза (необязательно)</label>
+      <textarea id="topic" rows="2"
+        placeholder="Например: «заброшенный маяк на краю мира» или оставь пустым — тема будет случайной"></textarea>
+
+      <div class="row">
+        <button id="randomBtn" class="btn ghost">🎲 Случайная тема</button>
+        <button id="generateBtn" class="btn primary">✨ Сочинить историю</button>
+      </div>
+
+      <div class="meta">
+        <span id="status">Готов к работе</span>
+        <span id="wordCount" class="badge">0 слов</span>
+      </div>
+    </section>
+
+    <!-- Результат -->
+    <section class="story-card">
+      <div class="story-head">
+        <h2 id="storyTitle">История появится здесь</h2>
+        <button id="copyBtn" class="btn tiny" disabled>📋 Копировать</button>
+      </div>
+      <article id="story" class="story-body">
+        <p class="placeholder">Введи тему или нажми «Сочинить историю» — агент придумает рассказ минимум на 300 слов.</p>
+      </article>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <span>Работает на Groq API • Llama 3 • GitHub Pages</span>
+  </footer>
+
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

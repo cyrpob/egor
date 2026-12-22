@@ -52,15 +52,16 @@
 
   .row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
 
-  select {
+  select, input[type=text], input[type=number] {
     background: rgba(0,0,0,0.25);
     border: 1px solid rgba(255,255,255,0.12);
     border-radius: 12px;
     padding: 12px 14px;
     color: #e8e8f5; font-size: 15px; font-family: inherit;
-    outline: none; cursor: pointer;
+    outline: none;
   }
-  select:focus { border-color: #7c5cff; }
+  select:focus, input:focus { border-color: #7c5cff; }
+  input::placeholder { color: #6a6a8a; }
 
   .status { font-size: 13px; color: #9a9ab8; margin-top: 10px; }
   .status.ok { color: #6bcb77; }
@@ -108,10 +109,29 @@
   .place-item .dist { font-size: 12px; color: #ffd166; margin-top: 4px; }
   .place-item a { color: #c9b8ff; text-decoration: none; }
   .place-item a:hover { text-decoration: underline; }
+  .place-item .actions { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
 
   .place-item.bank { border-left-color: #7c5cff; }
   .place-item.exchange { border-left-color: #ff6b9d; }
   .place-item.atm { border-left-color: #6bcb77; }
+
+  .route-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: linear-gradient(135deg, #fc3f1d, #ff6b3d);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    font-family: inherit;
+    transition: transform .15s;
+  }
+  .route-btn:hover { transform: scale(1.05); }
 
   .empty { color: #6a6a8a; font-style: italic; font-size: 13px; padding: 8px 0; }
 
@@ -162,10 +182,26 @@
     color: #e8e8f5;
   }
 
+  .manual-box {
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 14px;
+    margin-top: 12px;
+  }
+  .manual-box .row { margin-top: 8px; }
+  .manual-box label {
+    font-size: 12px;
+    color: #9a9ab8;
+    display: block;
+    margin-bottom: 4px;
+  }
+  .manual-box input { width: 100%; }
+
   @media (max-width: 520px) {
     .row { flex-direction: column; align-items: stretch; }
     .btn { width: 100%; }
-    select { width: 100%; }
+    select, input { width: 100%; }
   }
 </style>
 </head>
@@ -199,14 +235,29 @@
   <section class="panel">
     <h2>📍 Моё местоположение</h2>
     <div class="warning">
-      Браузер спросит разрешение на доступ к геолокации. Это нужно, чтобы найти
-      ближайшие банки и обменники. Координаты никуда не отправляются, кроме
-      запроса к OpenStreetMap.
+      Можно определить автоматически (браузер спросит разрешение) или ввести вручную.
+      Координаты никуда не отправляются, кроме запроса к OpenStreetMap.
     </div>
+
     <div class="row">
-      <button id="geoBtn" class="btn primary">📍 Определить местоположение</button>
+      <button id="geoBtn" class="btn primary">📍 Определить автоматически</button>
     </div>
-    <div class="status" id="geoStatus">Нажми «Определить местоположение»</div>
+
+    <div class="manual-box">
+      <label>Или введи адрес (город, улица, дом)</label>
+      <div class="row">
+        <input type="text" id="addressInput" placeholder="Например: Москва, Красная площадь, 1" style="flex:1">
+        <button id="addressBtn" class="btn ghost">🔍 Найти адрес</button>
+      </div>
+      <label style="margin-top:10px">Или координаты вручную</label>
+      <div class="row">
+        <input type="number" id="latInput" placeholder="Широта (55.7558)" step="0.0001" style="flex:1">
+        <input type="number" id="lonInput" placeholder="Долгота (37.6173)" step="0.0001" style="flex:1">
+        <button id="coordsBtn" class="btn ghost">📍 Применить</button>
+      </div>
+    </div>
+
+    <div class="status" id="geoStatus">Нажми «Определить автоматически» или введи адрес/координаты</div>
     <div id="geoResult"></div>
   </section>
 
@@ -216,8 +267,8 @@
     <div class="warning">
       Поиск идёт через <b>готовые слои OpenStreetMap</b> (Overpass API с тегами
       <code>amenity=bank</code>, <code>bureau_de_change</code>, <code>atm</code>).
-      Результаты кэшируются на 24 часа — повторный поиск в том же месте мгновенный.
-      Есть запасные серверы, если основной не отвечает.
+      Результаты кэшируются на 24 часа. У каждого места есть кнопка
+      <b>«Маршрут»</b> — открывает Яндекс.Карты с построенным маршрутом.
     </div>
 
     <div class="row">
@@ -325,13 +376,43 @@ $('autoRatesBtn').addEventListener('click', () => {
 });
 
 // =====================================================
-//  ГЕОЛОКАЦИЯ
+//  ГЕОЛОКАЦИЯ + РУЧНОЙ ВВОД
 // =====================================================
 let userCoords = null;
 
+function setUserCoords(lat, lon, accuracy, source) {
+  userCoords = { lat, lon };
+  const result = $('geoResult');
+  const status = $('geoStatus');
+
+  result.innerHTML = `
+    <div class="coords">
+      Широта: ${lat.toFixed(6)}<br>
+      Долгота: ${lon.toFixed(6)}<br>
+      ${accuracy != null ? `Точность: ±${Math.round(accuracy)} м<br>` : ''}
+      Источник: ${escapeHtml(source)}
+    </div>
+    <div class="row">
+      <a class="btn tiny" target="_blank"
+         href="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}">
+        🗺 OpenStreetMap
+      </a>
+      <a class="btn tiny" target="_blank"
+         href="https://yandex.ru/maps/?pt=${lon},${lat}&z=16&l=map">
+        🗺 Яндекс.Карты
+      </a>
+    </div>
+  `;
+
+  status.textContent = '✅ Местоположение установлено';
+  status.className = 'status ok';
+  $('placesBtn').disabled = false;
+  $('placesStatus').textContent = 'Нажми «Найти банки и обменники»';
+  $('placesStatus').className = 'status';
+}
+
 function getLocation() {
   const status = $('geoStatus');
-  const result = $('geoResult');
 
   if (!navigator.geolocation) {
     status.textContent = '❌ Геолокация не поддерживается браузером';
@@ -345,32 +426,12 @@ function getLocation() {
   navigator.geolocation.getCurrentPosition(
     pos => {
       const { latitude, longitude, accuracy } = pos.coords;
-      userCoords = { lat: latitude, lon: longitude };
-
-      result.innerHTML = `
-        <div class="coords">
-          Широта: ${latitude.toFixed(6)}<br>
-          Долгота: ${longitude.toFixed(6)}<br>
-          Точность: ±${Math.round(accuracy)} м
-        </div>
-        <div class="row">
-          <a class="btn tiny" target="_blank"
-             href="https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=16/${latitude}/${longitude}">
-            🗺 Открыть на карте
-          </a>
-        </div>
-      `;
-
-      status.textContent = '✅ Местоположение определено';
-      status.className = 'status ok';
-      $('placesBtn').disabled = false;
-      $('placesStatus').textContent = 'Нажми «Найти банки и обменники»';
-      $('placesStatus').className = 'status';
+      setUserCoords(latitude, longitude, accuracy, 'геолокация');
     },
     err => {
       console.error(err);
       let msg = 'Не удалось определить местоположение';
-      if (err.code === 1) msg = '❌ Доступ к геолокации запрещён. Разреши в настройках браузера.';
+      if (err.code === 1) msg = '❌ Доступ к геолокации запрещён. Разреши в настройках браузера или введи адрес вручную.';
       else if (err.code === 2) msg = '❌ Местоположение недоступно.';
       else if (err.code === 3) msg = '❌ Превышено время ожидания.';
       status.textContent = msg;
@@ -380,17 +441,74 @@ function getLocation() {
   );
 }
 
+// Поиск адреса через Nominatim (OpenStreetMap)
+async function searchAddress() {
+  const addr = $('addressInput').value.trim();
+  const status = $('geoStatus');
+
+  if (!addr) {
+    status.textContent = 'Введи адрес';
+    status.className = 'status err';
+    return;
+  }
+
+  status.innerHTML = '<span class="loading"></span> Ищу адрес...';
+  status.className = 'status';
+
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(addr)}`;
+    const res = await fetch(url, {
+      headers: { 'Accept': 'application/json' }
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+
+    if (!data.length) {
+      status.textContent = '❌ Адрес не найден. Попробуй уточнить.';
+      status.className = 'status err';
+      return;
+    }
+
+    const { lat, lon, display_name } = data[0];
+    setUserCoords(parseFloat(lat), parseFloat(lon), null, 'адрес: ' + display_name);
+  } catch (err) {
+    console.error(err);
+    status.textContent = '❌ Ошибка поиска адреса: ' + err.message;
+    status.className = 'status err';
+  }
+}
+
+// Ручной ввод координат
+function applyManualCoords() {
+  const lat = parseFloat($('latInput').value);
+  const lon = parseFloat($('lonInput').value);
+  const status = $('geoStatus');
+
+  if (isNaN(lat) || isNaN(lon)) {
+    status.textContent = '❌ Введи корректные координаты (числа)';
+    status.className = 'status err';
+    return;
+  }
+  if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+    status.textContent = '❌ Координаты вне допустимого диапазона';
+    status.className = 'status err';
+    return;
+  }
+
+  setUserCoords(lat, lon, null, 'вручную');
+}
+
 $('geoBtn').addEventListener('click', getLocation);
+$('addressBtn').addEventListener('click', searchAddress);
+$('coordsBtn').addEventListener('click', applyManualCoords);
+
+$('addressInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); searchAddress(); }
+});
 
 // =====================================================
 //  БАНКИ И ОБМЕННИКИ — ГОТОВЫЕ СЛОИ OSM
 // =====================================================
-// Используем Overpass API, но:
-// 1) Один запрос на все типы (bank + bureau_de_change + atm)
-// 2) Кэш в localStorage на 24 часа
-// 3) Запасные серверы (если основной не отвечает)
-// 4) Фильтр по типу на клиенте (без перезапроса)
-
 const OVERPASS_SERVERS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
@@ -398,9 +516,8 @@ const OVERPASS_SERVERS = [
 ];
 
 const CACHE_KEY = 'egor_places_cache_v1';
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 часа
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
-// Расстояние (метры)
 function distanceMeters(lat1, lon1, lat2, lon2) {
   const R = 6371000;
   const toRad = d => d * Math.PI / 180;
@@ -412,7 +529,6 @@ function distanceMeters(lat1, lon1, lat2, lon2) {
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
-// Кэш
 function loadCache() {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
@@ -429,7 +545,6 @@ function cacheKey(lat, lon, radius) {
   return `${lat.toFixed(3)}_${lon.toFixed(3)}_${radius}`;
 }
 
-// Запрос к Overpass с перебором серверов
 async function fetchOverpass(query) {
   let lastErr = null;
   for (const url of OVERPASS_SERVERS) {
@@ -449,7 +564,6 @@ async function fetchOverpass(query) {
   throw lastErr || new Error('Все серверы Overpass недоступны');
 }
 
-// Основная функция поиска
 async function findPlaces(forceRefresh = false) {
   const status = $('placesStatus');
   const result = $('placesResult');
@@ -463,7 +577,6 @@ async function findPlaces(forceRefresh = false) {
   const radius = parseInt($('radiusSelect').value, 10);
   const key = cacheKey(userCoords.lat, userCoords.lon, radius);
 
-  // Проверяем кэш
   if (!forceRefresh) {
     const cache = loadCache();
     const cached = cache[key];
@@ -479,7 +592,6 @@ async function findPlaces(forceRefresh = false) {
   status.className = 'status';
   result.innerHTML = '';
 
-  // Overpass QL: один запрос на все типы
   const query = `
     [out:json][timeout:25];
     (
@@ -519,7 +631,6 @@ async function findPlaces(forceRefresh = false) {
 
     places.sort((a, b) => a.dist - b.dist);
 
-    // Сохраняем в кэш
     const cache = loadCache();
     cache[key] = { ts: Date.now(), places };
     saveCache(cache);
@@ -532,6 +643,17 @@ async function findPlaces(forceRefresh = false) {
     status.textContent = '❌ Ошибка поиска: ' + err.message;
     status.className = 'status err';
   }
+}
+
+// =====================================================
+//  МАРШРУТ В ЯНДЕКС.КАРТАХ
+// =====================================================
+// Формат: https://yandex.ru/maps/?rtext=lat1,lon1~lat2,lon2&rtt=auto
+// rtext — точки маршрута (от~до)
+// rtt — тип транспорта: auto, mt (общественный), pd (пешком)
+function buildYandexRouteUrl(fromLat, fromLon, toLat, toLon, mode = 'auto') {
+  const rtext = `${fromLat},${fromLon}~${toLat},${toLon}`;
+  return `https://yandex.ru/maps/?rtext=${encodeURIComponent(rtext)}&rtt=${mode}&z=16`;
 }
 
 // =====================================================
@@ -573,17 +695,28 @@ function renderPlaces(places) {
       ? Math.round(p.dist) + ' м'
       : (p.dist / 1000).toFixed(2) + ' км';
     const mapLink = `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}`;
+
+    // Маршрут в Яндекс.Картах — от текущего местоположения до точки
+    let routeBtn = '';
+    if (userCoords) {
+      const routeUrl = buildYandexRouteUrl(userCoords.lat, userCoords.lon, p.lat, p.lon, 'auto');
+      routeBtn = `<a class="route-btn" href="${routeUrl}" target="_blank" rel="noopener">🚗 Маршрут</a>`;
+    }
+
     return `
       <div class="place-item ${typeClass(p.type)}">
         <div class="name">${escapeHtml(typeLabel(p.type))} — ${escapeHtml(p.name)}</div>
         ${p.addr ? `<div class="addr">${escapeHtml(p.addr)}</div>` : ''}
-        <div class="dist">📍 ${distStr} • <a href="${mapLink}" target="_blank">открыть на карте</a></div>
+        <div class="dist">📍 ${distStr}</div>
+        <div class="actions">
+          ${routeBtn}
+          <a class="btn tiny" href="${mapLink}" target="_blank" rel="noopener">🗺 OSM</a>
+        </div>
       </div>
     `;
   }).join('');
 }
 
-// Фильтры
 $('filterRow').addEventListener('click', e => {
   const chip = e.target.closest('.filter-chip');
   if (!chip) return;
@@ -593,10 +726,8 @@ $('filterRow').addEventListener('click', e => {
   renderPlaces(currentPlaces);
 });
 
-// Кнопка поиска
 $('placesBtn').addEventListener('click', () => findPlaces(false));
 
-// Смена радиуса — сброс кэша для нового радиуса
 $('radiusSelect').addEventListener('change', () => {
   if (userCoords) {
     $('placesStatus').textContent = 'Радиус изменён. Нажми «Найти»';

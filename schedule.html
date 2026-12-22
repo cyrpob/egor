@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Расписание + MAX</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    background-attachment: fixed;
+    min-height: 100vh;
+    color: #e8e8f5;
+    padding: 24px 16px;
+  }
+  .app { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .topbar { display: flex; align-items: center; gap: 14px; }
+  .back { color: #9a9ab8; text-decoration: none; font-size: 14px; }
+  .back:hover { color: #c9b8ff; }
+  .topbar h1 { font-size: 22px; font-weight: 700; }
+  .topbar p { font-size: 13px; color: #9a9ab8; }
+
+  .panel {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    padding: 20px;
+    backdrop-filter: blur(16px);
+  }
+  .panel h2 { font-size: 17px; margin-bottom: 14px; color: #fff; }
+
+  .btn {
+    border: none; border-radius: 12px; padding: 12px 20px;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    font-family: inherit; transition: transform .15s, box-shadow .2s;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn.primary {
+    background: linear-gradient(135deg, #7c5cff, #ff6b9d);
+    color: #fff; box-shadow: 0 8px 20px rgba(124,92,255,0.35);
+  }
+  .btn.ghost {
+    background: rgba(255,255,255,0.08); color: #e8e8f5;
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .btn.tiny {
+    background: rgba(255,255,255,0.1); color: #e8e8f5;
+    padding: 6px 12px; font-size: 13px; border-radius: 10px;
+  }
+
+  .row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+
+  select, input[type=file] {
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 12px 14px;
+    color: #e8e8f5; font-size: 15px; font-family: inherit;
+    outline: none;
+    cursor: pointer;
+  }
+  select:focus { border-color: #7c5cff; }
+
+  textarea {
+    width: 100%;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 12px 14px;
+    color: #e8e8f5; font-size: 15px; font-family: inherit;
+    resize: vertical; outline: none;
+  }
+  textarea:focus { border-color: #7c5cff; }
+  textarea::placeholder { color: #6a6a8a; }
+
+  .day-card {
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px;
+    padding: 16px;
+    margin-top: 12px;
+  }
+  .day-card h3 { font-size: 16px; color: #c9b8ff; margin-bottom: 6px; }
+  .day-card .date { font-size: 12px; color: #9a9ab8; margin-bottom: 12px; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    padding: 8px 6px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    text-align: left;
+  }
+  th { color: #9a9ab8; font-weight: 600; font-size: 12px; }
+  td { color: #e8e8f5; }
+  tr:last-child td { border-bottom: none; }
+  td.num { color: #9a9ab8; width: 30px; }
+  td.time { color: #c9b8ff; font-family: monospace; font-size: 12px; white-space: nowrap; }
+  td.room { color: #ffd166; text-align: right; width: 60px; }
+  tr.empty-row td { color: #6a6a8a; font-style: italic; }
+
+  .msg-item {
+    background: rgba(124,92,255,0.12);
+    border-left: 3px solid #7c5cff;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .msg-item .time { font-size: 11px; color: #9a9ab8; display: block; margin-bottom: 4px; }
+  .empty { color: #6a6a8a; font-style: italic; font-size: 13px; padding: 8px 0; }
+
+  .status { font-size: 13px; color: #9a9ab8; margin-top: 10px; }
+  .status.ok { color: #6bcb77; }
+  .status.err { color: #ff6b6b; }
+
+  .warning {
+    background: rgba(255,180,0,0.12);
+    border: 1px solid rgba(255,180,0,0.3);
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #ffd98a;
+    margin-bottom: 14px;
+  }
+
+  .info-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    color: #9a9ab8;
+    margin-top: 10px;
+  }
+
+  @media (max-width: 520px) {
+    .row { flex-direction: column; }
+    .btn { width: 100%; }
+    table { font-size: 12px; }
+    .info-line { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <a href="index.html" class="back">← На главную</a>
+    <div>
+      <h1>📅 Расписание + MAX</h1>
+      <p>Загрузка файла • парсинг в браузере • сообщения из канала</p>
+    </div>
+  </div>
+
+  <!-- Шаг 1: Загрузка файла расписания -->
+  <section class="panel">
+    <h2>📤 Шаг 1. Загрузи файл расписания</h2>
+    <div class="warning">
+      Скачай файл расписания из канала MAX «Зоопарк 8а класс» (или из почты/облака),
+      затем выбери его здесь. Файл разберётся прямо в браузере и сохранится в память
+      этого устройства — повторно загружать не нужно.
+    </div>
+    <div class="row">
+      <input type="file" id="fileInput" accept=".xls,.xlsx,.csv">
+      <select id="classSelect">
+        <option value="">— выбери класс —</option>
+      </select>
+    </div>
+    <div class="status" id="fileStatus">Файл не загружен</div>
+    <div class="info-line">
+      <span id="fileInfo"></span>
+      <button id="clearScheduleBtn" class="btn tiny" disabled>🗑 Сбросить расписание</button>
+    </div>
+  </section>
+
+  <!-- Шаг 2: Расписание на сегодня/завтра -->
+  <section class="panel">
+    <h2>📅 Шаг 2. Расписание</h2>
+    <div class="row">
+      <button id="todayBtn" class="btn primary">Показать на сегодня</button>
+      <button id="tomorrowBtn" class="btn ghost">Показать на завтра</button>
+    </div>
+    <div class="status" id="scheduleStatus">Загрузи файл, чтобы увидеть расписание</div>
+    <div id="scheduleResult"></div>
+  </section>
+
+  <!-- Шаг 3: Сообщения из MAX -->
+  <section class="panel">
+    <h2>💬 Шаг 3. Сообщения из MAX (канал «Зоопарк 8а класс»)</h2>
+    <div class="warning">
+      ⚠️ MAX не даёт сайту автоматически читать канал. Скопируй сообщение из MAX
+      (в веб-версии Edge или в приложении на телефоне) и вставь сюда — оно сохранится
+      в браузере и будет показано при нажатии «Проверить».
+    </div>
+    <textarea id="msgInput" rows="3" placeholder="Вставь сообщение из канала MAX..."></textarea>
+    <div class="row">
+      <button id="saveMsgBtn" class="btn primary">💾 Сохранить сообщение</button>
+      <button id="clearMsgsBtn" class="btn ghost">🗑 Очистить все</button>
+    </div>
+    <div id="messagesList"></div>
+  </section>
+
+  <!-- Шаг 4: Проверить всё -->
+  <section class="panel">
+    <h2>✅ Шаг 4. Проверить всё</h2>
+    <button id="checkBtn" class="btn primary">Проверить расписание и сообщения</button>
+    <div class="status" id="checkStatus"></div>
+  </section>
+
+</div>
+
+<!-- SheetJS для парсинга Excel в браузере -->
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+<script>
+// =====================================================
+//  ХРАНИЛИЩЕ
+// =====================================================
+const LS_SCHEDULE = 'egor_schedule_v1';
+const LS_MESSAGES = 'egor_max_messages_v1';
+const LS_CLASS    = 'egor_selected_class_v1';
+
+// =====================================================
+//  УТИЛИТЫ
+// =====================================================
+const $ = id => document.getElementById(id);
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;',
+    '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function loadJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch { return fallback; }
+}
+
+function saveJSON(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); }
+  catch (e) { console.warn('localStorage error', e); }
+}
+
+// =====================================================
+//  ПАРСИНГ EXCEL
+// =====================================================
+// Стратегия:
+// 1) Читаем все листы.
+// 2) Ищем строки, где есть название класса (например "8а", "8 а", "5б") —
+//    это заголовки блоков.
+// 3) Под заголовком ищем строки с номером урока и временем.
+// 4) Предмет и кабинет — из соседних ячеек.
+
+// Нормализация названия класса: "8 а" -> "8а", "8А" -> "8а"
+function normClass(s) {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/[^0-9а-я]/g, '');
+}
+
+// Похоже ли на название класса: 5а, 6б, 8а, 10в, 11б и т.п.
+function isClassHeader(s) {
+  const t = normClass(s);
+  return /^\d{1,2}[а-я]$/.test(t);
+}
+
+// Похоже ли на время: "08:00 - 08:40", "8:50-09:30", "13.30 - 14:10"
+function isTimeCell(s) {
+  return /\d{1,2}[:.]\d{2}\s*[-–—]\s*\d{1,2}[:.]\d{2}/.test(String(s || ''));
+}
+
+// Похоже ли на номер урока: "1", "2", "7 (1)", "8   (2)"
+function isLessonNumber(s) {
+  return /^\d{1,2}(\s*\(\d\))?$/.test(String(s || '').trim());
+}
+
+// Основной парсер
+function parseScheduleWorkbook(workbook) {
+  const result = {}; // { "8а": [ {n, time, subject, room}, ... ] }
+
+  workbook.SheetNames.forEach(sheetName => {
+    const sheet = workbook.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+    // Проходим по строкам, ищем заголовки классов
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+
+      // Ищем в строке все ячейки, похожие на класс
+      const classCols = [];
+      for (let c = 0; c < row.length; c++) {
+        if (isClassHeader(row[c])) {
+          classCols.push({ col: c, name: normClass(row[c]) });
+        }
+      }
+
+      if (classCols.length === 0) continue;
+
+      // Нашли строку с классами. Под ней обычно идёт строка "Предмет | Каб."
+      // ищем начало данных: строки, где в первых столбцах номер урока и время
+      let dataStart = r + 1;
+      // Пропускаем 1-2 строки заголовков (Предмет / Каб.)
+      while (dataStart < rows.length) {
+        const rr = rows[dataStart];
+        const hasTime = rr.some(cell => isTimeCell(cell));
+        const hasNum  = rr.some(cell => isLessonNumber(cell));
+        if (hasTime || hasNum) break;
+        dataStart++;
+        // Не уходим слишком далеко
+        if (dataStart - r > 6) break;
+      }
+
+      // Собираем данные по каждому классу
+      classCols.forEach(({ col, name }) => {
+        if (!result[name]) result[name] = [];
+
+        for (let rr = dataStart; rr < rows.length; rr++) {
+          const rowData = rows[rr];
+
+          // Если снова встретили строку с классами — это следующий блок, стоп
+          if (rowData.some(cell => isClassHeader(cell)) &&
+              !rowData.some(cell => isTimeCell(cell))) {
+            break;
+          }
+
+          // Ищем номер урока и время в первых столбцах
+          let lessonNum = '';
+          let timeStr = '';
+          for (let c = 0; c < Math.min(rowData.length, 3); c++) {
+            const cell = String(rowData[c] || '').trim();
+            if (!lessonNum && isLessonNumber(cell)) lessonNum = cell;
+            if (!timeStr && isTimeCell(cell)) timeStr = cell;
+          }
+
+          if (!lessonNum && !timeStr) continue;
+
+          // Предмет и кабинет — в столбцах col и col+1
+          const subject = String(rowData[col] || '').trim();
+          const room    = String(rowData[col + 1] || '').trim();
+
+          // Пропускаем строки без предмета
+          if (!subject && !room) continue;
+
+          // Убираем дубли (если один и тот же урок попал дважды)
+          const last = result[name][result[name].length - 1];
+          if (last && last.time === timeStr && last.subject === subject) continue;
+
+          result[name].push({
+            n: lessonNum || (result[name].length + 1),
+            time: timeStr,
+            subject,
+            room
+          });
+        }
+      });
+
+      // Перепрыгиваем на конец блока
+      r = dataStart;
+    }
+  });
+
+  return result;
+}
+
+// =====================================================
+//  СОСТОЯНИЕ
+// =====================================================
+let schedule = loadJSON(LS_SCHEDULE, null); // { classes: {...}, fileName, loadedAt }
+let selectedClass = localStorage.getItem(LS_CLASS) || '';
+
+// =====================================================
+//  UI: классы
+// =====================================================
+function refreshClassSelect() {
+  const sel = $('classSelect');
+  sel.innerHTML = '<option value="">— выбери класс —</option>';
+  if (!schedule || !schedule.classes) return;
+
+  const names = Object.keys(schedule.classes).sort((a, b) => {
+    const na = parseInt(a), nb = parseInt(b);
+    if (na !== nb) return na - nb;
+    return a.localeCompare(b);
+  });
+
+  names.forEach(name => {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    if (name === selectedClass) opt.selected = true;
+    sel.appendChild(opt);
+  });
+
+  if (!selectedClass && names.includes('8а')) {
+    selectedClass = '8а';
+    sel.value = '8а';
+    localStorage.setItem(LS_CLASS, selectedClass);
+  }
+}
+
+// =====================================================
+//  UI: статус файла
+// =====================================================
+function refreshFileStatus() {
+  const status = $('fileStatus');
+  const info = $('fileInfo');
+  const clearBtn = $('clearScheduleBtn');
+
+  if (schedule && schedule.classes && Object.keys(schedule.classes).length > 0) {
+    const classCount = Object.keys(schedule.classes).length;
+    status.textContent = `✅ Расписание загружено (${classCount} классов)`;
+    status.className = 'status ok';
+    const when = schedule.loadedAt ? new Date(schedule.loadedAt).toLocaleString('ru-RU') : '—';
+    info.textContent = `Файл: ${schedule.fileName || '—'} • Загружено: ${when}`;
+    clearBtn.disabled = false;
+  } else {
+    status.textContent = 'Файл не загружен';
+    status.className = 'status';
+    info.textContent = '';
+    clearBtn.disabled = true;
+  }
+}
+
+// =====================================================
+//  UI: расписание на день
+// =====================================================
+function formatDate(d) {
+  return d.toLocaleDateString('ru-RU', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  });
+}
+
+function getDayOffset(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+function renderDay(offset) {
+  const resultEl = $('scheduleResult');
+  const statusEl = $('scheduleStatus');
+
+  if (!schedule || !schedule.classes) {
+    statusEl.textContent = 'Сначала загрузи файл расписания';
+    statusEl.className = 'status err';
+    resultEl.innerHTML = '';
+    return;
+  }
+
+  const cls = selectedClass;
+  if (!cls) {
+    statusEl.textContent = 'Выбери класс в выпадающем списке';
+    statusEl.className = 'status err';
+    resultEl.innerHTML = '';
+    return;
+  }
+
+  const lessons = schedule.classes[cls] || [];
+  const date = getDayOffset(offset);
+  const dayName = date.toLocaleDateString('ru-RU', { weekday: 'long' });
+  const dateStr = formatDate(date);
+
+  // Фильтруем пустые уроки
+  const filled = lessons.filter(l => l.subject || l.room);
+
+  let html = `
+    <div class="day-card">
+      <h3>${escapeHtml(cls)} — ${escapeHtml(dayName)}</h3>
+      <div class="date">${escapeHtml(dateStr)}</div>
+  `;
+
+  if (filled.length === 0) {
+    html += `<div class="empty">Уроков нет или данные не распознаны</div>`;
+  } else {
+    html += `<table>
+      <thead>
+        <tr><th>№</th><th>Время</th><th>Предмет</th><th>Каб.</th></tr>
+      </thead>
+      <tbody>`;
+    filled.forEach(l => {
+      html += `<tr>
+        <td class="num">${escapeHtml(l.n)}</td>
+        <td class="time">${escapeHtml(l.time)}</td>
+        <td>${escapeHtml(l.subject || '—')}</td>
+        <td class="room">${escapeHtml(l.room || '')}</td>
+      </tr>`;
+    });
+    html += `</tbody></table>`;
+  }
+
+  html += `</div>`;
+  resultEl.innerHTML = html;
+
+  statusEl.textContent = `Показано: ${cls} на ${offset === 0 ? 'сегодня' : 'завтра'}`;
+  statusEl.className = 'status ok';
+}
+
+// =====================================================
+//  Обработчик загрузки файла
+// =====================================================
+$('fileInput').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const status = $('fileStatus');
+  status.textContent = `Читаю файл «${file.name}»...`;
+  status.className = 'status';
+
+  try {
+    const buf = await file.arrayBuffer();
+    const workbook = XLSX.read(buf, { type: 'array' });
+
+    const parsed = parseScheduleWorkbook(workbook);
+    const classCount = Object.keys(parsed).length;
+
+    if (classCount === 0) {
+      status.textContent = '❌ Не удалось распознать классы в файле. Проверь структуру.';
+      status.className = 'status err';
+      return;
+    }
+
+    schedule = {
+      classes: parsed,
+      fileName: file.name,
+      loadedAt: Date.now()
+    };
+    saveJSON(LS_SCHEDULE, schedule);
+
+    refreshFileStatus();
+    refreshClassSelect();
+
+    status.textContent = `✅ Файл разобран: ${classCount} классов, ${Object.values(parsed).reduce((s, a) => s + a.length, 0)} уроков`;
+    status.className = 'status ok';
+
+    // Автоматически показать сегодня
+    renderDay(0);
+  } catch (err) {
+    console.error(err);
+    status.textContent = '❌ Ошибка чтения файла: ' + err.message;
+    status.className = 'status err';
+  }
+
+  // Сбрасываем input, чтобы можно было загрузить тот же файл повторно
+  e.target.value = '';
+});
+
+// =====================================================
+//  Кнопки расписания
+// =====================================================
+$('todayBtn').addEventListener('click', () => renderDay(0));
+$('tomorrowBtn').addEventListener('click', () => renderDay(1));
+
+$('classSelect').addEventListener('change', e => {
+  selectedClass = e.target.value;
+  localStorage.setItem(LS_CLASS, selectedClass);
+  if (selectedClass) renderDay(0);
+});
+
+$('clearScheduleBtn').addEventListener('click', () => {
+  if (!confirm('Удалить сохранённое расписание?')) return;
+  localStorage.removeItem(LS_SCHEDULE);
+  schedule = null;
+  refreshFileStatus();
+  refreshClassSelect();
+  $('scheduleResult').innerHTML = '';
+  $('scheduleStatus').textContent = 'Расписание удалено';
+  $('scheduleStatus').className = 'status';
+});
+
+// =====================================================
+//  Сообщения из MAX
+// =====================================================
+let messages = loadJSON(LS_MESSAGES, []);
+
+function renderMessages() {
+  const el = $('messagesList');
+  if (!messages.length) {
+    el.innerHTML = '<div class="empty">Сообщений пока нет</div>';
+    return;
+  }
+  el.innerHTML = messages
+    .slice()
+    .reverse()
+    .map(m => `
+      <div class="msg-item">
+        <span class="time">${escapeHtml(new Date(m.ts).toLocaleString('ru-RU'))}</span>
+        ${escapeHtml(m.text)}
+      </div>
+    `).join('');
+}
+
+$('saveMsgBtn').addEventListener('click', () => {
+  const text = $('msgInput').value.trim();
+  if (!text) return;
+  messages.push({ text, ts: Date.now() });
+  saveJSON(LS_MESSAGES, messages);
+  $('msgInput').value = '';
+  renderMessages();
+});
+
+$('clearMsgsBtn').addEventListener('click', () => {
+  if (!confirm('Очистить все сообщения?')) return;
+  messages = [];
+  saveJSON(LS_MESSAGES, messages);
+  renderMessages();
+});
+
+// =====================================================
+//  Кнопка «Проверить всё»
+// =====================================================
+$('checkBtn').addEventListener('click', () => {
+  const statusEl = $('checkStatus');
+
+  if (!schedule || !schedule.classes) {
+    statusEl.textContent = '❌ Расписание не загружено';
+    statusEl.className = 'status err';
+    return;
+  }
+
+  if (!selectedClass) {
+    statusEl.textContent = '❌ Класс не выбран';
+    statusEl.className = 'status err';
+    return;
+  }
+
+  const today = new Date();
+  const dayName = today.toLocaleDateString('ru-RU', { weekday: 'long' });
+  const lessons = (schedule.classes[selectedClass] || []).filter(l => l.subject || l.room);
+
+  statusEl.innerHTML =
+    `✅ <b>${escapeHtml(selectedClass)}</b> • ${escapeHtml(dayName)}, ` +
+    `${escapeHtml(today.toLocaleDateString('ru-RU'))}<br>` +
+    `Уроков сегодня: <b>${lessons.length}</b><br>` +
+    `Сообщений из MAX: <b>${messages.length}</b>`;
+  statusEl.className = 'status ok';
+
+  // Прокрутить к расписанию
+  renderDay(0);
+  $('scheduleResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+// =====================================================
+//  СТАРТ
+// =====================================================
+function init() {
+  if (typeof XLSX === 'undefined') {
+    $('fileStatus').textContent = '⚠️ SheetJS не загрузился. Проверь интернет.';
+    $('fileStatus').className = 'status err';
+  }
+  refreshFileStatus();
+  refreshClassSelect();
+  renderMessages();
+
+  // Если расписание уже сохранено — показать сегодня
+  if (schedule && schedule.classes && selectedClass) {
+    renderDay(0);
+  }
+}
+
+init();
+</script>
+</body>
+</html>

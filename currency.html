@@ -50,7 +50,17 @@
     padding: 6px 12px; font-size: 13px; border-radius: 10px;
   }
 
-  .row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+
+  select {
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 12px 14px;
+    color: #e8e8f5; font-size: 15px; font-family: inherit;
+    outline: none; cursor: pointer;
+  }
+  select:focus { border-color: #7c5cff; }
 
   .status { font-size: 13px; color: #9a9ab8; margin-top: 10px; }
   .status.ok { color: #6bcb77; }
@@ -99,6 +109,10 @@
   .place-item a { color: #c9b8ff; text-decoration: none; }
   .place-item a:hover { text-decoration: underline; }
 
+  .place-item.bank { border-left-color: #7c5cff; }
+  .place-item.exchange { border-left-color: #ff6b9d; }
+  .place-item.atm { border-left-color: #6bcb77; }
+
   .empty { color: #6a6a8a; font-style: italic; font-size: 13px; padding: 8px 0; }
 
   .warning {
@@ -124,9 +138,34 @@
   }
   @keyframes spin { to { transform: rotate(360deg); } }
 
+  .filter-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .filter-chip {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all .2s;
+    color: #9a9ab8;
+    font-family: inherit;
+  }
+  .filter-chip:hover { background: rgba(255,255,255,0.14); }
+  .filter-chip.active {
+    background: rgba(124,92,255,0.3);
+    border-color: #7c5cff;
+    color: #e8e8f5;
+  }
+
   @media (max-width: 520px) {
-    .row { flex-direction: column; }
+    .row { flex-direction: column; align-items: stretch; }
     .btn { width: 100%; }
+    select { width: 100%; }
   }
 </style>
 </head>
@@ -137,7 +176,7 @@
     <a href="index.html" class="back">← На главную</a>
     <div>
       <h1>💱 Курс валют + Банки рядом</h1>
-      <p>Реальный курс • геолокация • ближайшие обменники</p>
+      <p>Реальный курс • геолокация • готовые слои OSM</p>
     </div>
   </div>
 
@@ -175,19 +214,29 @@
   <section class="panel">
     <h2>🏦 Ближайшие банки и обменники</h2>
     <div class="warning">
-      Данные берутся из <b>OpenStreetMap</b> через бесплатный Overpass API.
-      В маленьких городах данные могут быть неполными. Расстояние считается
-      по прямой от твоих координат.
+      Поиск идёт через <b>готовые слои OpenStreetMap</b> (Overpass API с тегами
+      <code>amenity=bank</code>, <code>bureau_de_change</code>, <code>atm</code>).
+      Результаты кэшируются на 24 часа — повторный поиск в том же месте мгновенный.
+      Есть запасные серверы, если основной не отвечает.
     </div>
+
     <div class="row">
       <button id="placesBtn" class="btn primary" disabled>🔍 Найти банки и обменники</button>
-      <select id="radiusSelect" style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 12px 14px; color: #e8e8f5; font-size: 15px; font-family: inherit; outline: none; cursor: pointer;">
+      <select id="radiusSelect">
         <option value="1000">1 км</option>
         <option value="2000" selected>2 км</option>
         <option value="5000">5 км</option>
         <option value="10000">10 км</option>
       </select>
     </div>
+
+    <div class="filter-row" id="filterRow">
+      <button class="filter-chip active" data-type="all">Всё</button>
+      <button class="filter-chip" data-type="bank">🏦 Банки</button>
+      <button class="filter-chip" data-type="exchange">💱 Обменники</button>
+      <button class="filter-chip" data-type="atm">🏧 Банкоматы</button>
+    </div>
+
     <div class="status" id="placesStatus">Сначала определи местоположение</div>
     <div id="placesResult"></div>
   </section>
@@ -210,11 +259,7 @@ function escapeHtml(s) {
 // =====================================================
 //  КУРС ВАЛЮТ
 // =====================================================
-// API: https://open.er-api.com/v6/latest/RUB — без ключа
-// Возвращает: { result: "success", base_code: "RUB", rates: { USD: 0.011, EUR: 0.010, ... } }
 const RATES_API = 'https://open.er-api.com/v6/latest/RUB';
-
-// Валюты, которые показываем
 const SHOW_CODES = ['USD', 'EUR', 'CNY', 'GBP', 'JPY', 'KZT', 'BYN', 'UAH', 'TRY'];
 
 let ratesTimer = null;
@@ -235,7 +280,6 @@ async function loadRates() {
       throw new Error('Неверный ответ API');
     }
 
-    // rates — сколько валюты за 1 RUB. Нам нужно наоборот: сколько RUB за 1 валюту
     const rates = data.rates;
     const updated = data.time_last_update_utc || '';
 
@@ -283,7 +327,7 @@ $('autoRatesBtn').addEventListener('click', () => {
 // =====================================================
 //  ГЕОЛОКАЦИЯ
 // =====================================================
-let userCoords = null; // { lat, lon }
+let userCoords = null;
 
 function getLocation() {
   const status = $('geoStatus');
@@ -339,17 +383,24 @@ function getLocation() {
 $('geoBtn').addEventListener('click', getLocation);
 
 // =====================================================
-//  БЛИЖАЙШИЕ БАНКИ И ОБМЕННИКИ (OpenStreetMap Overpass API)
+//  БАНКИ И ОБМЕННИКИ — ГОТОВЫЕ СЛОИ OSM
 // =====================================================
-// Overpass API — бесплатный, без ключа.
-// Ищем:
-//  amenity=bank
-//  amenity=bureau_de_change
-//  amenity=atm (опционально)
+// Используем Overpass API, но:
+// 1) Один запрос на все типы (bank + bureau_de_change + atm)
+// 2) Кэш в localStorage на 24 часа
+// 3) Запасные серверы (если основной не отвечает)
+// 4) Фильтр по типу на клиенте (без перезапроса)
 
-const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
+const OVERPASS_SERVERS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
+];
 
-// Расстояние между двумя точками (формула гаверсинуса), в метрах
+const CACHE_KEY = 'egor_places_cache_v1';
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 часа
+
+// Расстояние (метры)
 function distanceMeters(lat1, lon1, lat2, lon2) {
   const R = 6371000;
   const toRad = d => d * Math.PI / 180;
@@ -361,7 +412,45 @@ function distanceMeters(lat1, lon1, lat2, lon2) {
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
-async function findPlaces() {
+// Кэш
+function loadCache() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch { return {}; }
+}
+
+function saveCache(cache) {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); }
+  catch (e) { console.warn('cache save error', e); }
+}
+
+function cacheKey(lat, lon, radius) {
+  return `${lat.toFixed(3)}_${lon.toFixed(3)}_${radius}`;
+}
+
+// Запрос к Overpass с перебором серверов
+async function fetchOverpass(query) {
+  let lastErr = null;
+  for (const url of OVERPASS_SERVERS) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'data=' + encodeURIComponent(query)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    } catch (e) {
+      console.warn('Overpass server failed:', url, e.message);
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error('Все серверы Overpass недоступны');
+}
+
+// Основная функция поиска
+async function findPlaces(forceRefresh = false) {
   const status = $('placesStatus');
   const result = $('placesResult');
 
@@ -372,12 +461,25 @@ async function findPlaces() {
   }
 
   const radius = parseInt($('radiusSelect').value, 10);
+  const key = cacheKey(userCoords.lat, userCoords.lon, radius);
 
-  status.innerHTML = '<span class="loading"></span> Ищу банки и обменники...';
+  // Проверяем кэш
+  if (!forceRefresh) {
+    const cache = loadCache();
+    const cached = cache[key];
+    if (cached && (Date.now() - cached.ts) < CACHE_TTL_MS) {
+      renderPlaces(cached.places);
+      status.textContent = `✅ Из кэша (${new Date(cached.ts).toLocaleString('ru-RU')})`;
+      status.className = 'status ok';
+      return;
+    }
+  }
+
+  status.innerHTML = '<span class="loading"></span> Ищу через готовые слои OSM...';
   status.className = 'status';
   result.innerHTML = '';
 
-  // Overpass QL-запрос: банки и обменники в радиусе
+  // Overpass QL: один запрос на все типы
   const query = `
     [out:json][timeout:25];
     (
@@ -386,29 +488,15 @@ async function findPlaces() {
       node["amenity"="bureau_de_change"](around:${radius},${userCoords.lat},${userCoords.lon});
       way["amenity"="bureau_de_change"](around:${radius},${userCoords.lat},${userCoords.lon});
       node["amenity"="atm"](around:${radius},${userCoords.lat},${userCoords.lon});
+      way["amenity"="atm"](around:${radius},${userCoords.lat},${userCoords.lon});
     );
     out center tags;
   `;
 
   try {
-    const res = await fetch(OVERPASS_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'data=' + encodeURIComponent(query)
-    });
-
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-
+    const data = await fetchOverpass(query);
     const elements = data.elements || [];
-    if (elements.length === 0) {
-      status.textContent = `😕 В радиусе ${radius} м ничего не найдено`;
-      status.className = 'status';
-      result.innerHTML = '<div class="empty">Попробуй увеличить радиус поиска</div>';
-      return;
-    }
 
-    // Извлекаем координаты (у way — center)
     const places = elements.map(el => {
       const lat = el.lat ?? el.center?.lat;
       const lon = el.lon ?? el.center?.lon;
@@ -417,10 +505,6 @@ async function findPlaces() {
       const tags = el.tags || {};
       const name = tags.name || tags.operator || 'Без названия';
       const type = tags.amenity;
-      const typeLabel =
-        type === 'bank' ? '🏦 Банк' :
-        type === 'bureau_de_change' ? '💱 Обменник' :
-        type === 'atm' ? '🏧 Банкомат' : '📍 Место';
 
       const addrParts = [];
       if (tags['addr:street']) addrParts.push(tags['addr:street']);
@@ -430,30 +514,18 @@ async function findPlaces() {
 
       const dist = distanceMeters(userCoords.lat, userCoords.lon, lat, lon);
 
-      return { lat, lon, name, typeLabel, addr, dist };
+      return { lat, lon, name, type, addr, dist };
     }).filter(Boolean);
 
-    // Сортируем по расстоянию
     places.sort((a, b) => a.dist - b.dist);
 
-    // Показываем первые 30
-    const top = places.slice(0, 30);
+    // Сохраняем в кэш
+    const cache = loadCache();
+    cache[key] = { ts: Date.now(), places };
+    saveCache(cache);
 
-    result.innerHTML = top.map(p => {
-      const distStr = p.dist < 1000
-        ? Math.round(p.dist) + ' м'
-        : (p.dist / 1000).toFixed(2) + ' км';
-      const mapLink = `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}`;
-      return `
-        <div class="place-item">
-          <div class="name">${escapeHtml(p.typeLabel)} — ${escapeHtml(p.name)}</div>
-          ${p.addr ? `<div class="addr">${escapeHtml(p.addr)}</div>` : ''}
-          <div class="dist">📍 ${distStr} • <a href="${mapLink}" target="_blank">открыть на карте</a></div>
-        </div>
-      `;
-    }).join('');
-
-    status.textContent = `✅ Найдено ${places.length} мест (показано ${top.length} ближайших)`;
+    renderPlaces(places);
+    status.textContent = `✅ Найдено ${places.length} мест (кэш на 24 ч)`;
     status.className = 'status ok';
   } catch (err) {
     console.error(err);
@@ -462,7 +534,75 @@ async function findPlaces() {
   }
 }
 
-$('placesBtn').addEventListener('click', findPlaces);
+// =====================================================
+//  ОТРИСОВКА + ФИЛЬТР
+// =====================================================
+let currentPlaces = [];
+let currentFilter = 'all';
+
+function typeLabel(type) {
+  return type === 'bank' ? '🏦 Банк' :
+         type === 'bureau_de_change' ? '💱 Обменник' :
+         type === 'atm' ? '🏧 Банкомат' : '📍 Место';
+}
+
+function typeClass(type) {
+  return type === 'bank' ? 'bank' :
+         type === 'bureau_de_change' ? 'exchange' :
+         type === 'atm' ? 'atm' : '';
+}
+
+function renderPlaces(places) {
+  currentPlaces = places;
+  const result = $('placesResult');
+
+  let filtered = places;
+  if (currentFilter !== 'all') {
+    filtered = places.filter(p => p.type === currentFilter);
+  }
+
+  if (filtered.length === 0) {
+    result.innerHTML = '<div class="empty">Ничего не найдено. Попробуй увеличить радиус или изменить фильтр.</div>';
+    return;
+  }
+
+  const top = filtered.slice(0, 30);
+
+  result.innerHTML = top.map(p => {
+    const distStr = p.dist < 1000
+      ? Math.round(p.dist) + ' м'
+      : (p.dist / 1000).toFixed(2) + ' км';
+    const mapLink = `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}`;
+    return `
+      <div class="place-item ${typeClass(p.type)}">
+        <div class="name">${escapeHtml(typeLabel(p.type))} — ${escapeHtml(p.name)}</div>
+        ${p.addr ? `<div class="addr">${escapeHtml(p.addr)}</div>` : ''}
+        <div class="dist">📍 ${distStr} • <a href="${mapLink}" target="_blank">открыть на карте</a></div>
+      </div>
+    `;
+  }).join('');
+}
+
+// Фильтры
+$('filterRow').addEventListener('click', e => {
+  const chip = e.target.closest('.filter-chip');
+  if (!chip) return;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  currentFilter = chip.dataset.type;
+  renderPlaces(currentPlaces);
+});
+
+// Кнопка поиска
+$('placesBtn').addEventListener('click', () => findPlaces(false));
+
+// Смена радиуса — сброс кэша для нового радиуса
+$('radiusSelect').addEventListener('change', () => {
+  if (userCoords) {
+    $('placesStatus').textContent = 'Радиус изменён. Нажми «Найти»';
+    $('placesStatus').className = 'status';
+  }
+});
 
 // =====================================================
 //  СТАРТ

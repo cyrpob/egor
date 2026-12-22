@@ -102,6 +102,38 @@
   td.time { color: #c9b8ff; font-family: monospace; font-size: 12px; white-space: nowrap; }
   td.room { color: #ffd166; text-align: right; width: 60px; }
 
+  .history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: rgba(124,92,255,0.1);
+    border: 1px solid rgba(124,92,255,0.25);
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-top: 8px;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  .history-item:hover { background: rgba(124,92,255,0.2); }
+  .history-item.active {
+    background: rgba(124,92,255,0.3);
+    border-color: #7c5cff;
+  }
+  .history-item .date { font-weight: 600; color: #e8e8f5; font-size: 14px; }
+  .history-item .meta { font-size: 12px; color: #9a9ab8; }
+  .history-item .del {
+    background: rgba(255,107,107,0.2);
+    border: none;
+    color: #ff6b6b;
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .history-item .del:hover { background: rgba(255,107,107,0.35); }
+
   .msg-item {
     background: rgba(124,92,255,0.12);
     border-left: 3px solid #7c5cff;
@@ -155,7 +187,7 @@
     <a href="index.html" class="back">← На главную</a>
     <div>
       <h1>📅 Расписание + MAX</h1>
-      <p>Загрузка файла • парсинг в браузере • сообщения из канала</p>
+      <p>Загрузка файла • история расписаний • сообщения из канала</p>
     </div>
   </div>
 
@@ -163,9 +195,9 @@
   <section class="panel">
     <h2>📤 Шаг 1. Загрузи файл расписания</h2>
     <div class="warning">
-      Скачай файл расписания из канала MAX «Зоопарк 8а класс» (или из почты/облака),
-      затем выбери его здесь. Файл разберётся прямо в браузере и сохранится в память
-      этого устройства — повторно загружать не нужно.
+      Скачай файл расписания из канала MAX «Зоопарк 8а класс» и выбери его здесь.
+      Сайт сам определит дату из файла (например, «Расписание на среду 23 декабря 2026»)
+      и сохранит расписание в историю. Каждое новое расписание добавляется в список.
     </div>
     <div class="row">
       <input type="file" id="fileInput" accept=".xls,.xlsx,.csv">
@@ -176,13 +208,21 @@
     <div class="status" id="fileStatus">Файл не загружен</div>
     <div class="info-line">
       <span id="fileInfo"></span>
-      <button id="clearScheduleBtn" class="btn tiny" disabled>🗑 Сбросить расписание</button>
     </div>
   </section>
 
-  <!-- Шаг 2: Расписание на сегодня/завтра -->
+  <!-- Шаг 2: История расписаний -->
   <section class="panel">
-    <h2>📅 Шаг 2. Расписание</h2>
+    <h2>📚 Шаг 2. История расписаний</h2>
+    <div id="historyList"></div>
+    <div class="row">
+      <button id="clearHistoryBtn" class="btn tiny" disabled>🗑 Очистить всю историю</button>
+    </div>
+  </section>
+
+  <!-- Шаг 3: Расписание на сегодня/завтра -->
+  <section class="panel">
+    <h2>📅 Шаг 3. Расписание</h2>
     <div class="row">
       <button id="todayBtn" class="btn primary">Показать на сегодня</button>
       <button id="tomorrowBtn" class="btn ghost">Показать на завтра</button>
@@ -191,9 +231,9 @@
     <div id="scheduleResult"></div>
   </section>
 
-  <!-- Шаг 3: Сообщения из MAX -->
+  <!-- Шаг 4: Сообщения из MAX -->
   <section class="panel">
-    <h2>💬 Шаг 3. Сообщения из MAX (канал «Зоопарк 8а класс»)</h2>
+    <h2>💬 Шаг 4. Сообщения из MAX (канал «Зоопарк 8а класс»)</h2>
     <div class="warning">
       ⚠️ MAX не даёт сайту автоматически читать канал. Скопируй сообщение из MAX
       (в веб-версии Edge или в приложении на телефоне) и вставь сюда — оно сохранится
@@ -207,9 +247,9 @@
     <div id="messagesList"></div>
   </section>
 
-  <!-- Шаг 4: Проверить всё -->
+  <!-- Шаг 5: Проверить всё -->
   <section class="panel">
-    <h2>✅ Шаг 4. Проверить всё</h2>
+    <h2>✅ Шаг 5. Проверить всё</h2>
     <button id="checkBtn" class="btn primary">Проверить расписание и сообщения</button>
     <div class="status" id="checkStatus"></div>
   </section>
@@ -228,7 +268,7 @@
 // =====================================================
 //  ХРАНИЛИЩЕ
 // =====================================================
-const LS_SCHEDULE = 'egor_schedule_v1';
+const LS_HISTORY  = 'egor_schedule_history_v1';
 const LS_MESSAGES = 'egor_max_messages_v1';
 const LS_CLASS    = 'egor_selected_class_v1';
 
@@ -257,6 +297,62 @@ function saveJSON(key, value) {
 }
 
 // =====================================================
+//  ОПРЕДЕЛЕНИЕ ДАТЫ ИЗ ТЕКСТА
+// =====================================================
+const MONTHS = {
+  'января': 1, 'февраля': 2, 'марта': 3, 'апреля': 4,
+  'мая': 5, 'июня': 6, 'июля': 7, 'августа': 8,
+  'сентября': 9, 'октября': 10, 'ноября': 11, 'декабря': 12
+};
+
+function parseDateFromText(text) {
+  if (!text) return null;
+  const t = String(text).toLowerCase().replace(/\s+/g, ' ');
+
+  // Ищем "23 декабря 2026" или "23 декабря 2026 г"
+  const re1 = /(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)\s+(\d{4})/;
+  let m = t.match(re1);
+  if (m) {
+    const day = parseInt(m[1], 10);
+    const month = MONTHS[m[2]];
+    const year = parseInt(m[3], 10);
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
+  // Ищем "23.12.2026" или "23.12.26"
+  const re2 = /(\d{1,2})[.\/](\d{1,2})[.\/](\d{2,4})/;
+  m = t.match(re2);
+  if (m) {
+    let day = parseInt(m[1], 10);
+    let month = parseInt(m[2], 10);
+    let year = parseInt(m[3], 10);
+    if (year < 100) year += 2000;
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+
+  return null;
+}
+
+// Преобразование ISO-даты в "среда, 23 декабря 2026"
+function formatDateISO(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso + 'T00:00:00');
+  if (isNaN(d)) return iso;
+  return d.toLocaleDateString('ru-RU', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  });
+}
+
+// Сегодня/завтра в ISO
+function todayISO(offset = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// =====================================================
 //  ПАРСИНГ EXCEL
 // =====================================================
 function normClass(s) {
@@ -281,11 +377,22 @@ function isLessonNumber(s) {
 
 function parseScheduleWorkbook(workbook) {
   const result = {};
+  let detectedDate = null;
 
   workbook.SheetNames.forEach(sheetName => {
     const sheet = workbook.Sheets[sheetName];
     const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
 
+    // Ищем дату в первых 10 строках
+    if (!detectedDate) {
+      for (let i = 0; i < Math.min(rows.length, 10); i++) {
+        const rowText = rows[i].map(c => String(c || '')).join(' ');
+        const d = parseDateFromText(rowText);
+        if (d) { detectedDate = d; break; }
+      }
+    }
+
+    // Парсинг классов
     for (let r = 0; r < rows.length; r++) {
       const row = rows[r];
 
@@ -350,14 +457,74 @@ function parseScheduleWorkbook(workbook) {
     }
   });
 
-  return result;
+  return { classes: result, date: detectedDate };
 }
 
 // =====================================================
 //  СОСТОЯНИЕ
 // =====================================================
-let schedule = loadJSON(LS_SCHEDULE, null);
+let history = loadJSON(LS_HISTORY, []); // [{ date, fileName, loadedAt, classes }]
 let selectedClass = localStorage.getItem(LS_CLASS) || '';
+let selectedDate = null; // ISO-дата для показа
+
+// =====================================================
+//  UI: история расписаний
+// =====================================================
+function renderHistory() {
+  const el = $('historyList');
+  const clearBtn = $('clearHistoryBtn');
+
+  if (!history.length) {
+    el.innerHTML = '<div class="empty">История пуста. Загрузи файл расписания.</div>';
+    clearBtn.disabled = true;
+    return;
+  }
+
+  clearBtn.disabled = false;
+
+  // Сортируем по дате (новые сверху)
+  const sorted = history.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+  el.innerHTML = sorted.map(item => {
+    const isActive = item.date === selectedDate;
+    const classesCount = item.classes ? Object.keys(item.classes).length : 0;
+    const lessonsCount = item.classes
+      ? Object.values(item.classes).reduce((s, a) => s + a.length, 0)
+      : 0;
+    return `
+      <div class="history-item ${isActive ? 'active' : ''}" data-date="${escapeHtml(item.date || '')}">
+        <div>
+          <div class="date">${escapeHtml(formatDateISO(item.date))}</div>
+          <div class="meta">${classesCount} классов • ${lessonsCount} уроков • ${escapeHtml(item.fileName || '')}</div>
+        </div>
+        <button class="del" data-del="${escapeHtml(item.date || '')}">✕</button>
+      </div>
+    `;
+  }).join('');
+
+  // Обработчики
+  el.querySelectorAll('.history-item').forEach(node => {
+    node.addEventListener('click', e => {
+      if (e.target.classList.contains('del')) return;
+      selectedDate = node.dataset.date;
+      renderHistory();
+      renderSelectedDate();
+    });
+  });
+
+  el.querySelectorAll('.del').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const date = btn.dataset.del;
+      if (!confirm(`Удалить расписание на ${formatDateISO(date)}?`)) return;
+      history = history.filter(x => x.date !== date);
+      saveJSON(LS_HISTORY, history);
+      if (selectedDate === date) selectedDate = null;
+      renderHistory();
+      renderSelectedDate();
+    });
+  });
+}
 
 // =====================================================
 //  UI: классы
@@ -365,9 +532,14 @@ let selectedClass = localStorage.getItem(LS_CLASS) || '';
 function refreshClassSelect() {
   const sel = $('classSelect');
   sel.innerHTML = '<option value="">— выбери класс —</option>';
-  if (!schedule || !schedule.classes) return;
 
-  const names = Object.keys(schedule.classes).sort((a, b) => {
+  // Собираем все классы из всей истории
+  const allClasses = new Set();
+  history.forEach(item => {
+    if (item.classes) Object.keys(item.classes).forEach(c => allClasses.add(c));
+  });
+
+  const names = Array.from(allClasses).sort((a, b) => {
     const na = parseInt(a), nb = parseInt(b);
     if (na !== nb) return na - nb;
     return a.localeCompare(b);
@@ -389,73 +561,41 @@ function refreshClassSelect() {
 }
 
 // =====================================================
-//  UI: статус файла
+//  UI: расписание на выбранную дату
 // =====================================================
-function refreshFileStatus() {
-  const status = $('fileStatus');
-  const info = $('fileInfo');
-  const clearBtn = $('clearScheduleBtn');
-
-  if (schedule && schedule.classes && Object.keys(schedule.classes).length > 0) {
-    const classCount = Object.keys(schedule.classes).length;
-    status.textContent = `✅ Расписание загружено (${classCount} классов)`;
-    status.className = 'status ok';
-    const when = schedule.loadedAt ? new Date(schedule.loadedAt).toLocaleString('ru-RU') : '—';
-    info.textContent = `Файл: ${schedule.fileName || '—'} • Загружено: ${when}`;
-    clearBtn.disabled = false;
-  } else {
-    status.textContent = 'Файл не загружен';
-    status.className = 'status';
-    info.textContent = '';
-    clearBtn.disabled = true;
-  }
-}
-
-// =====================================================
-//  UI: расписание на день
-// =====================================================
-function formatDate(d) {
-  return d.toLocaleDateString('ru-RU', {
-    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
-  });
-}
-
-function getDayOffset(days) {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d;
-}
-
-function renderDay(offset) {
+function renderSelectedDate() {
   const resultEl = $('scheduleResult');
   const statusEl = $('scheduleStatus');
 
-  if (!schedule || !schedule.classes) {
-    statusEl.textContent = 'Сначала загрузи файл расписания';
+  if (!selectedDate) {
+    statusEl.textContent = 'Выбери дату в истории или нажми «Сегодня» / «Завтра»';
+    statusEl.className = 'status';
+    resultEl.innerHTML = '';
+    return;
+  }
+
+  const item = history.find(x => x.date === selectedDate);
+  if (!item) {
+    statusEl.textContent = `Расписание на ${formatDateISO(selectedDate)} не найдено`;
     statusEl.className = 'status err';
     resultEl.innerHTML = '';
     return;
   }
 
-  const cls = selectedClass;
-  if (!cls) {
+  if (!selectedClass) {
     statusEl.textContent = 'Выбери класс в выпадающем списке';
     statusEl.className = 'status err';
     resultEl.innerHTML = '';
     return;
   }
 
-  const lessons = schedule.classes[cls] || [];
-  const date = getDayOffset(offset);
-  const dayName = date.toLocaleDateString('ru-RU', { weekday: 'long' });
-  const dateStr = formatDate(date);
-
+  const lessons = (item.classes && item.classes[selectedClass]) || [];
   const filled = lessons.filter(l => l.subject || l.room);
 
   let html = `
     <div class="day-card">
-      <h3>${escapeHtml(cls)} — ${escapeHtml(dayName)}</h3>
-      <div class="date">${escapeHtml(dateStr)}</div>
+      <h3>${escapeHtml(selectedClass)} — ${escapeHtml(formatDateISO(selectedDate))}</h3>
+      <div class="date">Файл: ${escapeHtml(item.fileName || '—')}</div>
   `;
 
   if (filled.length === 0) {
@@ -480,9 +620,38 @@ function renderDay(offset) {
   html += `</div>`;
   resultEl.innerHTML = html;
 
-  statusEl.textContent = `Показано: ${cls} на ${offset === 0 ? 'сегодня' : 'завтра'}`;
+  statusEl.textContent = `Показано: ${selectedClass} на ${formatDateISO(selectedDate)}`;
   statusEl.className = 'status ok';
 }
+
+// =====================================================
+//  Кнопки сегодня/завтра
+// =====================================================
+function showDay(offset) {
+  const iso = todayISO(offset);
+  const found = history.find(x => x.date === iso);
+  if (!found) {
+    const statusEl = $('scheduleStatus');
+    statusEl.textContent = `Расписание на ${formatDateISO(iso)} не загружено. Загрузи файл за эту дату.`;
+    statusEl.className = 'status err';
+    $('scheduleResult').innerHTML = '';
+    selectedDate = iso;
+    renderHistory();
+    return;
+  }
+  selectedDate = iso;
+  renderHistory();
+  renderSelectedDate();
+}
+
+$('todayBtn').addEventListener('click', () => showDay(0));
+$('tomorrowBtn').addEventListener('click', () => showDay(1));
+
+$('classSelect').addEventListener('change', e => {
+  selectedClass = e.target.value;
+  localStorage.setItem(LS_CLASS, selectedClass);
+  if (selectedDate) renderSelectedDate();
+});
 
 // =====================================================
 //  Обработчик загрузки файла
@@ -506,8 +675,8 @@ $('fileInput').addEventListener('change', async e => {
     const buf = await file.arrayBuffer();
     const workbook = XLSX.read(buf, { type: 'array' });
 
-    const parsed = parseScheduleWorkbook(workbook);
-    const classCount = Object.keys(parsed).length;
+    const { classes, date } = parseScheduleWorkbook(workbook);
+    const classCount = Object.keys(classes).length;
 
     if (classCount === 0) {
       status.textContent = '❌ Не удалось распознать классы в файле. Проверь структуру.';
@@ -515,20 +684,50 @@ $('fileInput').addEventListener('change', async e => {
       return;
     }
 
-    schedule = {
-      classes: parsed,
+    // Если дата не определена — предупредим
+    let finalDate = date;
+    if (!finalDate) {
+      // Спросим у пользователя
+      const input = prompt(
+        'Не удалось определить дату из файла. Введи дату в формате ГГГГ-ММ-ДД (например 2026-12-23):',
+        todayISO(0)
+      );
+      if (input && /^\d{4}-\d{2}-\d{2}$/.test(input.trim())) {
+        finalDate = input.trim();
+      } else {
+        status.textContent = '❌ Дата не указана — расписание не сохранено.';
+        status.className = 'status err';
+        return;
+      }
+    }
+
+    // Проверим, есть ли уже расписание на эту дату
+    const existing = history.find(x => x.date === finalDate);
+    if (existing) {
+      if (!confirm(`Расписание на ${formatDateISO(finalDate)} уже есть. Заменить?`)) {
+        status.textContent = 'Загрузка отменена.';
+        status.className = 'status';
+        return;
+      }
+      history = history.filter(x => x.date !== finalDate);
+    }
+
+    history.push({
+      date: finalDate,
       fileName: file.name,
-      loadedAt: Date.now()
-    };
-    saveJSON(LS_SCHEDULE, schedule);
+      loadedAt: Date.now(),
+      classes
+    });
+    saveJSON(LS_HISTORY, history);
 
-    refreshFileStatus();
+    selectedDate = finalDate;
+
     refreshClassSelect();
+    renderHistory();
+    renderSelectedDate();
 
-    status.textContent = `✅ Файл разобран: ${classCount} классов, ${Object.values(parsed).reduce((s, a) => s + a.length, 0)} уроков`;
+    status.textContent = `✅ Расписание на ${formatDateISO(finalDate)} сохранено (${classCount} классов)`;
     status.className = 'status ok';
-
-    renderDay(0);
   } catch (err) {
     console.error(err);
     status.textContent = '❌ Ошибка чтения файла: ' + err.message;
@@ -539,25 +738,17 @@ $('fileInput').addEventListener('change', async e => {
 });
 
 // =====================================================
-//  Кнопки расписания
+//  Очистить историю
 // =====================================================
-$('todayBtn').addEventListener('click', () => renderDay(0));
-$('tomorrowBtn').addEventListener('click', () => renderDay(1));
-
-$('classSelect').addEventListener('change', e => {
-  selectedClass = e.target.value;
-  localStorage.setItem(LS_CLASS, selectedClass);
-  if (selectedClass) renderDay(0);
-});
-
-$('clearScheduleBtn').addEventListener('click', () => {
-  if (!confirm('Удалить сохранённое расписание?')) return;
-  localStorage.removeItem(LS_SCHEDULE);
-  schedule = null;
-  refreshFileStatus();
+$('clearHistoryBtn').addEventListener('click', () => {
+  if (!confirm('Удалить всю историю расписаний?')) return;
+  history = [];
+  selectedDate = null;
+  saveJSON(LS_HISTORY, history);
+  renderHistory();
   refreshClassSelect();
   $('scheduleResult').innerHTML = '';
-  $('scheduleStatus').textContent = 'Расписание удалено';
+  $('scheduleStatus').textContent = 'История очищена';
   $('scheduleStatus').className = 'status';
 });
 
@@ -605,8 +796,8 @@ $('clearMsgsBtn').addEventListener('click', () => {
 $('checkBtn').addEventListener('click', () => {
   const statusEl = $('checkStatus');
 
-  if (!schedule || !schedule.classes) {
-    statusEl.textContent = '❌ Расписание не загружено';
+  if (!history.length) {
+    statusEl.textContent = '❌ История расписаний пуста';
     statusEl.className = 'status err';
     return;
   }
@@ -617,19 +808,29 @@ $('checkBtn').addEventListener('click', () => {
     return;
   }
 
-  const today = new Date();
-  const dayName = today.toLocaleDateString('ru-RU', { weekday: 'long' });
-  const lessons = (schedule.classes[selectedClass] || []).filter(l => l.subject || l.room);
+  // Ищем расписание на сегодня
+  const todayIso = todayISO(0);
+  const todayItem = history.find(x => x.date === todayIso);
+  const todayLessons = todayItem && todayItem.classes && todayItem.classes[selectedClass]
+    ? todayItem.classes[selectedClass].filter(l => l.subject || l.room).length
+    : 0;
 
   statusEl.innerHTML =
-    `✅ <b>${escapeHtml(selectedClass)}</b> • ${escapeHtml(dayName)}, ` +
-    `${escapeHtml(today.toLocaleDateString('ru-RU'))}<br>` +
-    `Уроков сегодня: <b>${lessons.length}</b><br>` +
+    `✅ <b>${escapeHtml(selectedClass)}</b> • ${escapeHtml(formatDateISO(todayIso))}<br>` +
+    `Уроков сегодня: <b>${todayLessons}</b><br>` +
+    `Расписаний в истории: <b>${history.length}</b><br>` +
     `Сообщений из MAX: <b>${messages.length}</b>`;
   statusEl.className = 'status ok';
 
-  renderDay(0);
-  $('scheduleResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (todayItem) {
+    selectedDate = todayIso;
+    renderHistory();
+    renderSelectedDate();
+    $('scheduleResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else {
+    $('scheduleStatus').textContent = `Расписание на сегодня (${formatDateISO(todayIso)}) не загружено`;
+    $('scheduleStatus').className = 'status err';
+  }
 });
 
 // =====================================================
@@ -642,12 +843,16 @@ function init() {
     $('fileInput').disabled = true;
     return;
   }
-  refreshFileStatus();
   refreshClassSelect();
+  renderHistory();
   renderMessages();
 
-  if (schedule && schedule.classes && selectedClass) {
-    renderDay(0);
+  // Если в истории уже есть расписание на сегодня — показать его
+  const todayIso = todayISO(0);
+  if (history.some(x => x.date === todayIso)) {
+    selectedDate = todayIso;
+    renderHistory();
+    renderSelectedDate();
   }
 }
 

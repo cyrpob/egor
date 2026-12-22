@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Курс валют + Банки рядом</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    background-attachment: fixed;
+    min-height: 100vh;
+    color: #e8e8f5;
+    padding: 24px 16px;
+  }
+  .app { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .topbar { display: flex; align-items: center; gap: 14px; }
+  .back { color: #9a9ab8; text-decoration: none; font-size: 14px; }
+  .back:hover { color: #c9b8ff; }
+  .topbar h1 { font-size: 22px; font-weight: 700; }
+  .topbar p { font-size: 13px; color: #9a9ab8; }
+
+  .panel {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    padding: 20px;
+    backdrop-filter: blur(16px);
+  }
+  .panel h2 { font-size: 17px; margin-bottom: 14px; color: #fff; }
+
+  .btn {
+    border: none; border-radius: 12px; padding: 12px 20px;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    font-family: inherit; transition: transform .15s, box-shadow .2s;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn.primary {
+    background: linear-gradient(135deg, #7c5cff, #ff6b9d);
+    color: #fff; box-shadow: 0 8px 20px rgba(124,92,255,0.35);
+  }
+  .btn.ghost {
+    background: rgba(255,255,255,0.08); color: #e8e8f5;
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .btn.tiny {
+    background: rgba(255,255,255,0.1); color: #e8e8f5;
+    padding: 6px 12px; font-size: 13px; border-radius: 10px;
+  }
+
+  .row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+
+  .status { font-size: 13px; color: #9a9ab8; margin-top: 10px; }
+  .status.ok { color: #6bcb77; }
+  .status.err { color: #ff6b6b; }
+
+  .rate-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .rate-card {
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 14px;
+    text-align: center;
+  }
+  .rate-card .code { font-size: 12px; color: #9a9ab8; letter-spacing: 1px; }
+  .rate-card .value { font-size: 20px; font-weight: 700; color: #c9b8ff; margin-top: 4px; }
+  .rate-card .unit { font-size: 11px; color: #6a6a8a; margin-top: 2px; }
+
+  .coords {
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-top: 12px;
+    font-size: 14px;
+    font-family: monospace;
+    color: #c9b8ff;
+  }
+
+  .place-item {
+    background: rgba(124,92,255,0.1);
+    border-left: 3px solid #7c5cff;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .place-item .name { font-weight: 600; color: #e8e8f5; }
+  .place-item .addr { font-size: 12px; color: #9a9ab8; margin-top: 4px; }
+  .place-item .dist { font-size: 12px; color: #ffd166; margin-top: 4px; }
+  .place-item a { color: #c9b8ff; text-decoration: none; }
+  .place-item a:hover { text-decoration: underline; }
+
+  .empty { color: #6a6a8a; font-style: italic; font-size: 13px; padding: 8px 0; }
+
+  .warning {
+    background: rgba(255,180,0,0.12);
+    border: 1px solid rgba(255,180,0,0.3);
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #ffd98a;
+    margin-bottom: 14px;
+  }
+
+  .loading {
+    display: inline-block;
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: #7c5cff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 520px) {
+    .row { flex-direction: column; }
+    .btn { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <a href="index.html" class="back">← На главную</a>
+    <div>
+      <h1>💱 Курс валют + Банки рядом</h1>
+      <p>Реальный курс • геолокация • ближайшие обменники</p>
+    </div>
+  </div>
+
+  <!-- Курс валют -->
+  <section class="panel">
+    <h2>💱 Курс валют</h2>
+    <div class="warning">
+      Курс берётся из бесплатного API <b>open.er-api.com</b> (без ключа).
+      Обновляется раз в сутки. Базовый курс — <b>1 RUB</b> к другим валютам.
+    </div>
+    <div class="row">
+      <button id="ratesBtn" class="btn primary">🔄 Обновить курс</button>
+      <button id="autoRatesBtn" class="btn ghost">⏱ Автообновление (5 мин)</button>
+    </div>
+    <div class="status" id="ratesStatus">Нажми «Обновить курс»</div>
+    <div class="rate-grid" id="ratesGrid"></div>
+  </section>
+
+  <!-- Местоположение -->
+  <section class="panel">
+    <h2>📍 Моё местоположение</h2>
+    <div class="warning">
+      Браузер спросит разрешение на доступ к геолокации. Это нужно, чтобы найти
+      ближайшие банки и обменники. Координаты никуда не отправляются, кроме
+      запроса к OpenStreetMap.
+    </div>
+    <div class="row">
+      <button id="geoBtn" class="btn primary">📍 Определить местоположение</button>
+    </div>
+    <div class="status" id="geoStatus">Нажми «Определить местоположение»</div>
+    <div id="geoResult"></div>
+  </section>
+
+  <!-- Банки и обменники -->
+  <section class="panel">
+    <h2>🏦 Ближайшие банки и обменники</h2>
+    <div class="warning">
+      Данные берутся из <b>OpenStreetMap</b> через бесплатный Overpass API.
+      В маленьких городах данные могут быть неполными. Расстояние считается
+      по прямой от твоих координат.
+    </div>
+    <div class="row">
+      <button id="placesBtn" class="btn primary" disabled>🔍 Найти банки и обменники</button>
+      <select id="radiusSelect" style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 12px 14px; color: #e8e8f5; font-size: 15px; font-family: inherit; outline: none; cursor: pointer;">
+        <option value="1000">1 км</option>
+        <option value="2000" selected>2 км</option>
+        <option value="5000">5 км</option>
+        <option value="10000">10 км</option>
+      </select>
+    </div>
+    <div class="status" id="placesStatus">Сначала определи местоположение</div>
+    <div id="placesResult"></div>
+  </section>
+
+</div>
+
+<script>
+// =====================================================
+//  УТИЛИТЫ
+// =====================================================
+const $ = id => document.getElementById(id);
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;',
+    '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+// =====================================================
+//  КУРС ВАЛЮТ
+// =====================================================
+// API: https://open.er-api.com/v6/latest/RUB — без ключа
+// Возвращает: { result: "success", base_code: "RUB", rates: { USD: 0.011, EUR: 0.010, ... } }
+const RATES_API = 'https://open.er-api.com/v6/latest/RUB';
+
+// Валюты, которые показываем
+const SHOW_CODES = ['USD', 'EUR', 'CNY', 'GBP', 'JPY', 'KZT', 'BYN', 'UAH', 'TRY'];
+
+let ratesTimer = null;
+
+async function loadRates() {
+  const status = $('ratesStatus');
+  const grid = $('ratesGrid');
+
+  status.innerHTML = '<span class="loading"></span> Загружаю курс...';
+  status.className = 'status';
+
+  try {
+    const res = await fetch(RATES_API);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+
+    if (data.result !== 'success' || !data.rates) {
+      throw new Error('Неверный ответ API');
+    }
+
+    // rates — сколько валюты за 1 RUB. Нам нужно наоборот: сколько RUB за 1 валюту
+    const rates = data.rates;
+    const updated = data.time_last_update_utc || '';
+
+    let html = '';
+    SHOW_CODES.forEach(code => {
+      if (rates[code] == null) return;
+      const perOne = (1 / rates[code]).toFixed(2);
+      html += `
+        <div class="rate-card">
+          <div class="code">${escapeHtml(code)}</div>
+          <div class="value">${perOne} ₽</div>
+          <div class="unit">за 1 ${escapeHtml(code)}</div>
+        </div>
+      `;
+    });
+
+    grid.innerHTML = html || '<div class="empty">Нет данных</div>';
+    status.textContent = `✅ Курс обновлён${updated ? ' (' + updated + ')' : ''}`;
+    status.className = 'status ok';
+  } catch (err) {
+    console.error(err);
+    status.textContent = '❌ Ошибка загрузки курса: ' + err.message;
+    status.className = 'status err';
+  }
+}
+
+$('ratesBtn').addEventListener('click', loadRates);
+
+$('autoRatesBtn').addEventListener('click', () => {
+  if (ratesTimer) {
+    clearInterval(ratesTimer);
+    ratesTimer = null;
+    $('autoRatesBtn').textContent = '⏱ Автообновление (5 мин)';
+    $('ratesStatus').textContent = 'Автообновление отключено';
+    $('ratesStatus').className = 'status';
+    return;
+  }
+  loadRates();
+  ratesTimer = setInterval(loadRates, 5 * 60 * 1000);
+  $('autoRatesBtn').textContent = '⏹ Остановить автообновление';
+  $('ratesStatus').textContent = 'Автообновление включено (каждые 5 минут)';
+  $('ratesStatus').className = 'status ok';
+});
+
+// =====================================================
+//  ГЕОЛОКАЦИЯ
+// =====================================================
+let userCoords = null; // { lat, lon }
+
+function getLocation() {
+  const status = $('geoStatus');
+  const result = $('geoResult');
+
+  if (!navigator.geolocation) {
+    status.textContent = '❌ Геолокация не поддерживается браузером';
+    status.className = 'status err';
+    return;
+  }
+
+  status.innerHTML = '<span class="loading"></span> Запрашиваю разрешение...';
+  status.className = 'status';
+
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const { latitude, longitude, accuracy } = pos.coords;
+      userCoords = { lat: latitude, lon: longitude };
+
+      result.innerHTML = `
+        <div class="coords">
+          Широта: ${latitude.toFixed(6)}<br>
+          Долгота: ${longitude.toFixed(6)}<br>
+          Точность: ±${Math.round(accuracy)} м
+        </div>
+        <div class="row">
+          <a class="btn tiny" target="_blank"
+             href="https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=16/${latitude}/${longitude}">
+            🗺 Открыть на карте
+          </a>
+        </div>
+      `;
+
+      status.textContent = '✅ Местоположение определено';
+      status.className = 'status ok';
+      $('placesBtn').disabled = false;
+      $('placesStatus').textContent = 'Нажми «Найти банки и обменники»';
+      $('placesStatus').className = 'status';
+    },
+    err => {
+      console.error(err);
+      let msg = 'Не удалось определить местоположение';
+      if (err.code === 1) msg = '❌ Доступ к геолокации запрещён. Разреши в настройках браузера.';
+      else if (err.code === 2) msg = '❌ Местоположение недоступно.';
+      else if (err.code === 3) msg = '❌ Превышено время ожидания.';
+      status.textContent = msg;
+      status.className = 'status err';
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+  );
+}
+
+$('geoBtn').addEventListener('click', getLocation);
+
+// =====================================================
+//  БЛИЖАЙШИЕ БАНКИ И ОБМЕННИКИ (OpenStreetMap Overpass API)
+// =====================================================
+// Overpass API — бесплатный, без ключа.
+// Ищем:
+//  amenity=bank
+//  amenity=bureau_de_change
+//  amenity=atm (опционально)
+
+const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
+
+// Расстояние между двумя точками (формула гаверсинуса), в метрах
+function distanceMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+            Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+async function findPlaces() {
+  const status = $('placesStatus');
+  const result = $('placesResult');
+
+  if (!userCoords) {
+    status.textContent = '❌ Сначала определи местоположение';
+    status.className = 'status err';
+    return;
+  }
+
+  const radius = parseInt($('radiusSelect').value, 10);
+
+  status.innerHTML = '<span class="loading"></span> Ищу банки и обменники...';
+  status.className = 'status';
+  result.innerHTML = '';
+
+  // Overpass QL-запрос: банки и обменники в радиусе
+  const query = `
+    [out:json][timeout:25];
+    (
+      node["amenity"="bank"](around:${radius},${userCoords.lat},${userCoords.lon});
+      way["amenity"="bank"](around:${radius},${userCoords.lat},${userCoords.lon});
+      node["amenity"="bureau_de_change"](around:${radius},${userCoords.lat},${userCoords.lon});
+      way["amenity"="bureau_de_change"](around:${radius},${userCoords.lat},${userCoords.lon});
+      node["amenity"="atm"](around:${radius},${userCoords.lat},${userCoords.lon});
+    );
+    out center tags;
+  `;
+
+  try {
+    const res = await fetch(OVERPASS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'data=' + encodeURIComponent(query)
+    });
+
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+
+    const elements = data.elements || [];
+    if (elements.length === 0) {
+      status.textContent = `😕 В радиусе ${radius} м ничего не найдено`;
+      status.className = 'status';
+      result.innerHTML = '<div class="empty">Попробуй увеличить радиус поиска</div>';
+      return;
+    }
+
+    // Извлекаем координаты (у way — center)
+    const places = elements.map(el => {
+      const lat = el.lat ?? el.center?.lat;
+      const lon = el.lon ?? el.center?.lon;
+      if (lat == null || lon == null) return null;
+
+      const tags = el.tags || {};
+      const name = tags.name || tags.operator || 'Без названия';
+      const type = tags.amenity;
+      const typeLabel =
+        type === 'bank' ? '🏦 Банк' :
+        type === 'bureau_de_change' ? '💱 Обменник' :
+        type === 'atm' ? '🏧 Банкомат' : '📍 Место';
+
+      const addrParts = [];
+      if (tags['addr:street']) addrParts.push(tags['addr:street']);
+      if (tags['addr:housenumber']) addrParts.push(tags['addr:housenumber']);
+      if (tags['addr:city']) addrParts.push(tags['addr:city']);
+      const addr = addrParts.join(', ');
+
+      const dist = distanceMeters(userCoords.lat, userCoords.lon, lat, lon);
+
+      return { lat, lon, name, typeLabel, addr, dist };
+    }).filter(Boolean);
+
+    // Сортируем по расстоянию
+    places.sort((a, b) => a.dist - b.dist);
+
+    // Показываем первые 30
+    const top = places.slice(0, 30);
+
+    result.innerHTML = top.map(p => {
+      const distStr = p.dist < 1000
+        ? Math.round(p.dist) + ' м'
+        : (p.dist / 1000).toFixed(2) + ' км';
+      const mapLink = `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}`;
+      return `
+        <div class="place-item">
+          <div class="name">${escapeHtml(p.typeLabel)} — ${escapeHtml(p.name)}</div>
+          ${p.addr ? `<div class="addr">${escapeHtml(p.addr)}</div>` : ''}
+          <div class="dist">📍 ${distStr} • <a href="${mapLink}" target="_blank">открыть на карте</a></div>
+        </div>
+      `;
+    }).join('');
+
+    status.textContent = `✅ Найдено ${places.length} мест (показано ${top.length} ближайших)`;
+    status.className = 'status ok';
+  } catch (err) {
+    console.error(err);
+    status.textContent = '❌ Ошибка поиска: ' + err.message;
+    status.className = 'status err';
+  }
+}
+
+$('placesBtn').addEventListener('click', findPlaces);
+
+// =====================================================
+//  СТАРТ
+// =====================================================
+loadRates();
+</script>
+</body>
+</html>

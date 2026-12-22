@@ -101,7 +101,6 @@
   td.num { color: #9a9ab8; width: 30px; }
   td.time { color: #c9b8ff; font-family: monospace; font-size: 12px; white-space: nowrap; }
   td.room { color: #ffd166; text-align: right; width: 60px; }
-  tr.empty-row td { color: #6a6a8a; font-style: italic; }
 
   .msg-item {
     background: rgba(124,92,255,0.12);
@@ -217,8 +216,13 @@
 
 </div>
 
-<!-- SheetJS для парсинга Excel в браузере -->
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<!-- SheetJS: сначала локальный файл, если нет — запасной CDN -->
+<script src="xlsx.full.min.js"></script>
+<script>
+  if (typeof XLSX === 'undefined') {
+    document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>');
+  }
+</script>
 
 <script>
 // =====================================================
@@ -255,14 +259,6 @@ function saveJSON(key, value) {
 // =====================================================
 //  ПАРСИНГ EXCEL
 // =====================================================
-// Стратегия:
-// 1) Читаем все листы.
-// 2) Ищем строки, где есть название класса (например "8а", "8 а", "5б") —
-//    это заголовки блоков.
-// 3) Под заголовком ищем строки с номером урока и временем.
-// 4) Предмет и кабинет — из соседних ячеек.
-
-// Нормализация названия класса: "8 а" -> "8а", "8А" -> "8а"
 function normClass(s) {
   return String(s || '')
     .toLowerCase()
@@ -270,35 +266,29 @@ function normClass(s) {
     .replace(/[^0-9а-я]/g, '');
 }
 
-// Похоже ли на название класса: 5а, 6б, 8а, 10в, 11б и т.п.
 function isClassHeader(s) {
   const t = normClass(s);
   return /^\d{1,2}[а-я]$/.test(t);
 }
 
-// Похоже ли на время: "08:00 - 08:40", "8:50-09:30", "13.30 - 14:10"
 function isTimeCell(s) {
   return /\d{1,2}[:.]\d{2}\s*[-–—]\s*\d{1,2}[:.]\d{2}/.test(String(s || ''));
 }
 
-// Похоже ли на номер урока: "1", "2", "7 (1)", "8   (2)"
 function isLessonNumber(s) {
   return /^\d{1,2}(\s*\(\d\))?$/.test(String(s || '').trim());
 }
 
-// Основной парсер
 function parseScheduleWorkbook(workbook) {
-  const result = {}; // { "8а": [ {n, time, subject, room}, ... ] }
+  const result = {};
 
   workbook.SheetNames.forEach(sheetName => {
     const sheet = workbook.Sheets[sheetName];
     const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
 
-    // Проходим по строкам, ищем заголовки классов
     for (let r = 0; r < rows.length; r++) {
       const row = rows[r];
 
-      // Ищем в строке все ячейки, похожие на класс
       const classCols = [];
       for (let c = 0; c < row.length; c++) {
         if (isClassHeader(row[c])) {
@@ -308,34 +298,27 @@ function parseScheduleWorkbook(workbook) {
 
       if (classCols.length === 0) continue;
 
-      // Нашли строку с классами. Под ней обычно идёт строка "Предмет | Каб."
-      // ищем начало данных: строки, где в первых столбцах номер урока и время
       let dataStart = r + 1;
-      // Пропускаем 1-2 строки заголовков (Предмет / Каб.)
       while (dataStart < rows.length) {
         const rr = rows[dataStart];
         const hasTime = rr.some(cell => isTimeCell(cell));
         const hasNum  = rr.some(cell => isLessonNumber(cell));
         if (hasTime || hasNum) break;
         dataStart++;
-        // Не уходим слишком далеко
         if (dataStart - r > 6) break;
       }
 
-      // Собираем данные по каждому классу
       classCols.forEach(({ col, name }) => {
         if (!result[name]) result[name] = [];
 
         for (let rr = dataStart; rr < rows.length; rr++) {
           const rowData = rows[rr];
 
-          // Если снова встретили строку с классами — это следующий блок, стоп
           if (rowData.some(cell => isClassHeader(cell)) &&
               !rowData.some(cell => isTimeCell(cell))) {
             break;
           }
 
-          // Ищем номер урока и время в первых столбцах
           let lessonNum = '';
           let timeStr = '';
           for (let c = 0; c < Math.min(rowData.length, 3); c++) {
@@ -346,14 +329,11 @@ function parseScheduleWorkbook(workbook) {
 
           if (!lessonNum && !timeStr) continue;
 
-          // Предмет и кабинет — в столбцах col и col+1
           const subject = String(rowData[col] || '').trim();
           const room    = String(rowData[col + 1] || '').trim();
 
-          // Пропускаем строки без предмета
           if (!subject && !room) continue;
 
-          // Убираем дубли (если один и тот же урок попал дважды)
           const last = result[name][result[name].length - 1];
           if (last && last.time === timeStr && last.subject === subject) continue;
 
@@ -366,7 +346,6 @@ function parseScheduleWorkbook(workbook) {
         }
       });
 
-      // Перепрыгиваем на конец блока
       r = dataStart;
     }
   });
@@ -377,7 +356,7 @@ function parseScheduleWorkbook(workbook) {
 // =====================================================
 //  СОСТОЯНИЕ
 // =====================================================
-let schedule = loadJSON(LS_SCHEDULE, null); // { classes: {...}, fileName, loadedAt }
+let schedule = loadJSON(LS_SCHEDULE, null);
 let selectedClass = localStorage.getItem(LS_CLASS) || '';
 
 // =====================================================
@@ -471,7 +450,6 @@ function renderDay(offset) {
   const dayName = date.toLocaleDateString('ru-RU', { weekday: 'long' });
   const dateStr = formatDate(date);
 
-  // Фильтруем пустые уроки
   const filled = lessons.filter(l => l.subject || l.room);
 
   let html = `
@@ -514,6 +492,13 @@ $('fileInput').addEventListener('change', async e => {
   if (!file) return;
 
   const status = $('fileStatus');
+
+  if (typeof XLSX === 'undefined') {
+    status.textContent = '❌ Библиотека SheetJS не загружена. Обнови страницу или проверь файл xlsx.full.min.js.';
+    status.className = 'status err';
+    return;
+  }
+
   status.textContent = `Читаю файл «${file.name}»...`;
   status.className = 'status';
 
@@ -543,7 +528,6 @@ $('fileInput').addEventListener('change', async e => {
     status.textContent = `✅ Файл разобран: ${classCount} классов, ${Object.values(parsed).reduce((s, a) => s + a.length, 0)} уроков`;
     status.className = 'status ok';
 
-    // Автоматически показать сегодня
     renderDay(0);
   } catch (err) {
     console.error(err);
@@ -551,7 +535,6 @@ $('fileInput').addEventListener('change', async e => {
     status.className = 'status err';
   }
 
-  // Сбрасываем input, чтобы можно было загрузить тот же файл повторно
   e.target.value = '';
 });
 
@@ -645,7 +628,6 @@ $('checkBtn').addEventListener('click', () => {
     `Сообщений из MAX: <b>${messages.length}</b>`;
   statusEl.className = 'status ok';
 
-  // Прокрутить к расписанию
   renderDay(0);
   $('scheduleResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
@@ -655,14 +637,15 @@ $('checkBtn').addEventListener('click', () => {
 // =====================================================
 function init() {
   if (typeof XLSX === 'undefined') {
-    $('fileStatus').textContent = '⚠️ SheetJS не загрузился. Проверь интернет.';
+    $('fileStatus').textContent = '⚠️ Библиотека SheetJS не загрузилась. Проверь интернет или файл xlsx.full.min.js.';
     $('fileStatus').className = 'status err';
+    $('fileInput').disabled = true;
+    return;
   }
   refreshFileStatus();
   refreshClassSelect();
   renderMessages();
 
-  // Если расписание уже сохранено — показать сегодня
   if (schedule && schedule.classes && selectedClass) {
     renderDay(0);
   }

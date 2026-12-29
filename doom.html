@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>DOOM — 10 уровней (мобильная версия)</title>
+<title>DOOM — 10 уровней (оружие + звуки)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -96,8 +96,16 @@
     border-radius: 6px;
     border: 1px solid #8b0000;
     z-index: 10;
+    text-align: right;
   }
   .ammo .cur { color: #ff4444; }
+  .ammo .weapon-name {
+    display: block;
+    font-size: 9px;
+    color: #ffd166;
+    letter-spacing: 1px;
+    margin-top: 2px;
+  }
 
   .crosshair {
     position: absolute;
@@ -195,6 +203,32 @@
   }
   .reload-btn:active { transform: scale(0.92); }
 
+  .weapon-switch {
+    position: absolute;
+    bottom: 240px;
+    right: 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: auto;
+  }
+  .weapon-switch button {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.7);
+    border: 2px solid #8b0000;
+    color: #ff4444;
+    font-size: 11px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    font-family: 'Courier New', monospace;
+  }
+  .weapon-switch button:active { transform: scale(0.92); background: rgba(139,0,0,0.6); }
+
   .overlay {
     position: absolute;
     inset: 0;
@@ -214,19 +248,9 @@
     color: #ff0000;
     text-shadow: 4px 4px 0 #000, 0 0 30px rgba(255,0,0,0.8);
     letter-spacing: 4px;
-    font-family: 'Courier New', monospace;
   }
-  .overlay h2 {
-    font-size: 22px;
-    color: #fff;
-    text-shadow: 2px 2px 0 #000;
-  }
-  .overlay p {
-    font-size: 13px;
-    color: #aaa;
-    max-width: 500px;
-    line-height: 1.6;
-  }
+  .overlay h2 { font-size: 22px; color: #fff; text-shadow: 2px 2px 0 #000; }
+  .overlay p { font-size: 13px; color: #aaa; max-width: 500px; line-height: 1.6; }
   .overlay .controls-info {
     background: rgba(139,0,0,0.2);
     border: 1px solid #8b0000;
@@ -272,8 +296,7 @@
 
   .level-info {
     position: absolute;
-    top: 50%;
-    left: 50%;
+    top: 50%; left: 50%;
     transform: translate(-50%, -50%);
     font-size: 44px;
     font-weight: bold;
@@ -320,6 +343,7 @@
 
   <div class="ammo">
     <span class="cur" id="ammoCur">30</span>
+    <span class="weapon-name" id="weaponName">PISTOL</span>
   </div>
 
   <div class="level-info" id="levelInfo">УРОВЕНЬ 1</div>
@@ -331,13 +355,21 @@
     </div>
     <button class="fire-btn" id="fireBtn">🔥</button>
     <button class="reload-btn" id="reloadBtn">↻</button>
+    <div class="weapon-switch">
+      <button data-weapon="1">1<br>🔫</button>
+      <button data-weapon="2">2<br>💥</button>
+      <button data-weapon="3">3<br>⚡</button>
+      <button data-weapon="4">4<br>🚀</button>
+      <button data-weapon="5">5<br>💠</button>
+    </div>
   </div>
 
   <div class="overlay" id="overlay">
     <h1>DOOM</h1>
-    <h2>10 уровней</h2>
+    <h2>10 уровней • 5 оружий</h2>
     <div class="controls-info">
-      <b>ПК:</b> WASD — движение, Мышь — поворот, ЛКМ — огонь, R — перезарядка<br>
+      <b>ПК:</b> WASD — движение, Мышь — поворот, ЛКМ — огонь<br>
+      <b>1–5</b> — выбор оружия, <b>R</b> — перезарядка<br>
       <b>Телефон:</b> Джойстик — движение, Свайп — поворот, 🔥 — огонь, ↻ — перезарядка
     </div>
     <p>Уничтожай демонов, проходи уровни, набирай очки!</p>
@@ -361,7 +393,7 @@
 
 <script>
 // =====================================================
-//  DOOM — RAYCASTING FPS (мобильная версия + спрайты)
+//  DOOM — RAYCASTING FPS + ОРУЖИЕ + ЗВУКИ
 // =====================================================
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -377,166 +409,264 @@ function resize() {
 resize();
 window.addEventListener('resize', resize);
 
-// Определяем сенсорное устройство
 const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
 // =====================================================
-//  ПИКСЕЛЬНЫЕ СПРАЙТЫ (в стиле DOOM)
+//  ЗВУКИ (Web Audio API — без файлов)
 // =====================================================
-// Каждый спрайт — массив строк. Символы:
-// 'R' = красный, 'D' = тёмно-красный, 'B' = чёрный, 'W' = белый,
-// 'G' = серый, 'Y' = жёлтый, 'O' = оранжевый, 'S' = кожа, '.' = прозрачный
+let audioCtx = null;
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+}
 
+function playSound(type) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+
+  if (type === 'pistol') {
+    // Короткий резкий выстрел
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(200, now);
+    osc.frequency.exponentialRampToValueAtTime(60, now + 0.08);
+    gain.gain.setValueAtTime(0.3, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.1);
+  }
+  else if (type === 'shotgun') {
+    // Мощный выстрел с шумом
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(150, now);
+    osc.frequency.exponentialRampToValueAtTime(40, now + 0.15);
+    gain.gain.setValueAtTime(0.4, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.2);
+
+    // Шум
+    const bufferSize = audioCtx.sampleRate * 0.15;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.4;
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+    const noiseGain = audioCtx.createGain();
+    noiseGain.gain.setValueAtTime(0.2, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    noise.connect(noiseGain); noiseGain.connect(audioCtx.destination);
+    noise.start(now);
+  }
+  else if (type === 'machinegun') {
+    // Быстрый пулемёт
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(300, now);
+    osc.frequency.exponentialRampToValueAtTime(100, now + 0.04);
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.05);
+  }
+  else if (type === 'rocket') {
+    // Ракета — свист + взрыв
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(400, now);
+    osc.frequency.exponentialRampToValueAtTime(800, now + 0.1);
+    osc.frequency.exponentialRampToValueAtTime(100, now + 0.3);
+    gain.gain.setValueAtTime(0.3, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.35);
+  }
+  else if (type === 'plasma') {
+    // Плазма — высокий звук
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1200, now);
+    osc.frequency.exponentialRampToValueAtTime(400, now + 0.1);
+    gain.gain.setValueAtTime(0.25, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.15);
+  }
+  else if (type === 'reload') {
+    // Перезарядка — двойной клик
+    for (let i = 0; i < 2; i++) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(800, now + i * 0.15);
+      gain.gain.setValueAtTime(0.1, now + i * 0.15);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.15 + 0.05);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now + i * 0.15);
+      osc.stop(now + i * 0.15 + 0.05);
+    }
+  }
+  else if (type === 'hit') {
+    // Попадание
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(600, now);
+    osc.frequency.exponentialRampToValueAtTime(200, now + 0.05);
+    gain.gain.setValueAtTime(0.15, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.08);
+  }
+  else if (type === 'death') {
+    // Смерть врага
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(300, now);
+    osc.frequency.exponentialRampToValueAtTime(50, now + 0.3);
+    gain.gain.setValueAtTime(0.25, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.35);
+  }
+  else if (type === 'explosion') {
+    // Взрыв — шум + низкий гул
+    const bufferSize = audioCtx.sampleRate * 0.4;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+    const noiseGain = audioCtx.createGain();
+    noiseGain.gain.setValueAtTime(0.5, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+    noise.connect(noiseGain); noiseGain.connect(audioCtx.destination);
+    noise.start(now);
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(80, now);
+    osc.frequency.exponentialRampToValueAtTime(20, now + 0.3);
+    gain.gain.setValueAtTime(0.4, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.35);
+  }
+  else if (type === 'empty') {
+    // Пустой магазин — щелчок
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(200, now);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.03);
+  }
+}
+
+// =====================================================
+//  ОРУЖИЕ
+// =====================================================
+const WEAPONS = [
+  {
+    id: 1, name: 'PISTOL', key: '1',
+    damage: 25, fireRate: 25, maxAmmo: 30, reloadTime: 60,
+    sound: 'pistol', recoil: 4, shake: 3,
+    color: '#ffcc00', spread: 0.02, bulletSize: 3
+  },
+  {
+    id: 2, name: 'SHOTGUN', key: '2',
+    damage: 15, fireRate: 45, maxAmmo: 8, reloadTime: 90,
+    sound: 'shotgun', recoil: 8, shake: 8,
+    color: '#ff9500', spread: 0.15, bulletSize: 4, pellets: 5
+  },
+  {
+    id: 3, name: 'MACHINEGUN', key: '3',
+    damage: 12, fireRate: 6, maxAmmo: 100, reloadTime: 120,
+    sound: 'machinegun', recoil: 2, shake: 2,
+    color: '#ffdd00', spread: 0.08, bulletSize: 2
+  },
+  {
+    id: 4, name: 'ROCKET', key: '4',
+    damage: 80, fireRate: 60, maxAmmo: 10, reloadTime: 150,
+    sound: 'rocket', recoil: 12, shake: 12,
+    color: '#ff4444', spread: 0.01, bulletSize: 6, explosive: true, explosionRadius: 2
+  },
+  {
+    id: 5, name: 'PLASMA', key: '5',
+    damage: 20, fireRate: 8, maxAmmo: 50, reloadTime: 80,
+    sound: 'plasma', recoil: 1, shake: 2,
+    color: '#00d4ff', spread: 0.04, bulletSize: 4, plasma: true
+  }
+];
+
+// =====================================================
+//  СПРАЙТЫ
+// =====================================================
 const SPRITES = {
-  // Имп (маленький демон)
   imp: {
     w: 16, h: 20,
-    palette: {
-      'R': '#c0392b', 'D': '#7b241c', 'B': '#1a1a1a', 'W': '#ffffff',
-      'Y': '#f1c40f', 'O': '#e67e22', 'S': '#d35400'
-    },
+    palette: { 'R': '#c0392b', 'D': '#7b241c', 'B': '#1a1a1a', 'W': '#ffffff', 'Y': '#f1c40f', 'O': '#e67e22', 'S': '#d35400' },
     rows: [
-      '....BBBBBBBB....',
-      '...BDDDDDDDDB...',
-      '..BDDDDDDDDDDB..',
-      '..BDDYYYYYYDDB..',
-      '..BDDYBBBBYDDB..',
-      '..BDDYBRRBYDDB..',
-      '..BDDYYYYYYDDB..',
-      '..BDDDDDDDDDDB..',
-      '...BDDDDDDDDB...',
-      '....BBBBBBBB....',
-      '...BRRRRRRRRB...',
-      '..BRRRRRRRRRRB..',
-      '.BRRDRRRRRRDRRB.',
-      '.BRRDRRRRRRDRRB.',
-      '.BRRRRRRRRRRRRB.',
-      '..BRRRRRRRRRRB..',
-      '..BRRBRRRRBRRB..',
-      '..BRRBRRRRBRRB..',
-      '..BBB.BBBB.BBB..',
-      '..BBB......BBB..'
+      '....BBBBBBBB....','...BDDDDDDDDB...','..BDDDDDDDDDDB..','..BDDYYYYYYDDB..',
+      '..BDDYBBBBYDDB..','..BDDYBRRBYDDB..','..BDDYYYYYYDDB..','..BDDDDDDDDDDB..',
+      '...BDDDDDDDDB...','....BBBBBBBB....','...BRRRRRRRRB...','..BRRRRRRRRRRB..',
+      '.BRRDRRRRRRDRRB.','.BRRDRRRRRRDRRB.','.BRRRRRRRRRRRRB.','..BRRRRRRRRRRB..',
+      '..BRRBRRRRBRRB..','..BRRBRRRRBRRB..','..BBB.BBBB.BBB..','..BBB......BBB..'
     ]
   },
-  // Демон (побольше)
   demon: {
     w: 20, h: 24,
-    palette: {
-      'R': '#a93226', 'D': '#641e16', 'B': '#1a1a1a', 'W': '#ffffff',
-      'Y': '#f1c40f', 'O': '#e67e22', 'S': '#922b21'
-    },
+    palette: { 'R': '#a93226', 'D': '#641e16', 'B': '#1a1a1a', 'W': '#ffffff', 'Y': '#f1c40f', 'O': '#e67e22', 'S': '#922b21' },
     rows: [
-      '.....BBBBBBBBBB.....',
-      '....BDDDDDDDDDDB....',
-      '...BDDDDDDDDDDDDB...',
-      '...BDDDDDDDDDDDDB...',
-      '..BDDDYYYYYYYYDDDB..',
-      '..BDDYBBBBBBBBYDDB..',
-      '..BDDYBRRBBRRBYDDB..',
-      '..BDDYBBBBBBBBYDDB..',
-      '..BDDDYYYYYYYYDDDB..',
-      '..BDDDDDDDDDDDDDDB..',
-      '...BDDDDDDDDDDDDB...',
-      '....BBBBBBBBBBBB....',
-      '...BRRRRRRRRRRRRB...',
-      '..BRRRRRRRRRRRRRRB..',
-      '.BRRRDRRRRRRRRDRRRB.',
-      '.BRRRDRRRRRRRRDRRRB.',
-      '.BRRRRRRRRRRRRRRRRB.',
-      '..BRRRRRRRRRRRRRRB..',
-      '..BRRRBRRRRRRRBRRB..',
-      '..BRRRBRRRRRRRBRRB..',
-      '..BRRRBRRRRRRRBRRB..',
-      '..BBBB.BBBBBB.BBBB..',
-      '..BBBB........BBBB..',
-      '..BBBB........BBBB..'
+      '.....BBBBBBBBBB.....','....BDDDDDDDDDDB....','...BDDDDDDDDDDDDB...','...BDDDDDDDDDDDDB...',
+      '..BDDDYYYYYYYYDDDB..','..BDDYBBBBBBBBYDDB..','..BDDYBRRBBRRBYDDB..','..BDDYBBBBBBBBYDDB..',
+      '..BDDDYYYYYYYYDDDB..','..BDDDDDDDDDDDDDDB..','...BDDDDDDDDDDDDB...','....BBBBBBBBBBBB....',
+      '...BRRRRRRRRRRRRB...','..BRRRRRRRRRRRRRRB..','.BRRRDRRRRRRRRDRRRB.','.BRRRDRRRRRRRRDRRRB.',
+      '.BRRRRRRRRRRRRRRRRB.','..BRRRRRRRRRRRRRRB..','..BRRRBRRRRRRRBRRB..','..BRRRBRRRRRRRBRRB..',
+      '..BRRRBRRRRRRRBRRB..','..BBBB.BBBBBB.BBBB..','..BBBB........BBBB..','..BBBB........BBBB..'
     ]
   },
-  // Барон (большой босс)
   baron: {
     w: 24, h: 28,
-    palette: {
-      'R': '#8e44ad', 'D': '#5b2c6f', 'B': '#1a1a1a', 'W': '#ffffff',
-      'Y': '#f1c40f', 'O': '#e67e22', 'S': '#6c3483'
-    },
+    palette: { 'R': '#8e44ad', 'D': '#5b2c6f', 'B': '#1a1a1a', 'W': '#ffffff', 'Y': '#f1c40f', 'O': '#e67e22', 'S': '#6c3483' },
     rows: [
-      '......BBBBBBBBBBBB......',
-      '.....BDDDDDDDDDDDDB.....',
-      '....BDDDDDDDDDDDDDDB....',
-      '....BDDDDDDDDDDDDDDB....',
-      '...BDDDDYYYYYYYYDDDDB...',
-      '...BDDDYBBBBBBBBYDDDB...',
-      '...BDDDYBRRBBRRBYDDDB...',
-      '...BDDDYBBBBBBBBYDDDB...',
-      '...BDDDDYYYYYYYYDDDDB...',
-      '...BDDDDDDDDDDDDDDDDB...',
-      '....BDDDDDDDDDDDDDDB....',
-      '.....BBBBBBBBBBBBBB.....',
-      '....BRRRRRRRRRRRRRRB....',
-      '...BRRRRRRRRRRRRRRRRB...',
-      '..BRRRDRRRRRRRRRRDRRRB..',
-      '..BRRRDRRRRRRRRRRDRRRB..',
-      '..BRRRDRRRRRRRRRRDRRRB..',
-      '..BRRRRRRRRRRRRRRRRRRB..',
-      '...BRRRRRRRRRRRRRRRRB...',
-      '...BRRRBRRRRRRRRRBRRB...',
-      '...BRRRBRRRRRRRRRBRRB...',
-      '...BRRRBRRRRRRRRRBRRB...',
-      '...BRRRBRRRRRRRRRBRRB...',
-      '...BBBB.BBBBBBBB.BBBB...',
-      '...BBBB..........BBBB...',
-      '...BBBB..........BBBB...',
-      '...BBBB..........BBBB...',
-      '...BBBB..........BBBB...'
+      '......BBBBBBBBBBBB......','.....BDDDDDDDDDDDDB.....','....BDDDDDDDDDDDDDDB....','....BDDDDDDDDDDDDDDB....',
+      '...BDDDDYYYYYYYYDDDDB...','...BDDDYBBBBBBBBYDDDB...','...BDDDYBRRBBRRBYDDDB...','...BDDDYBBBBBBBBYDDDB...',
+      '...BDDDDYYYYYYYYDDDDB...','...BDDDDDDDDDDDDDDDDB...','....BDDDDDDDDDDDDDDB....','.....BBBBBBBBBBBBBB.....',
+      '....BRRRRRRRRRRRRRRB....','...BRRRRRRRRRRRRRRRRB...','..BRRRDRRRRRRRRRRDRRRB..','..BRRRDRRRRRRRRRRDRRRB..',
+      '..BRRRDRRRRRRRRRRDRRRB..','..BRRRRRRRRRRRRRRRRRRB..','...BRRRRRRRRRRRRRRRRB...','...BRRRBRRRRRRRRRBRRB...',
+      '...BRRRBRRRRRRRRRBRRB...','...BRRRBRRRRRRRRRBRRB...','...BRRRBRRRRRRRRRBRRB...','...BBBB.BBBBBBBB.BBBB...',
+      '...BBBB..........BBBB...','...BBBB..........BBBB...','...BBBB..........BBBB...','...BBBB..........BBBB...'
     ]
   },
-  // Дробовик (оружие от первого лица)
   shotgun: {
     w: 32, h: 40,
-    palette: {
-      'G': '#4a4a4a', 'D': '#2a2a2a', 'B': '#1a1a1a', 'W': '#ffffff',
-      'S': '#8b5a2b', 'Y': '#f1c40f', 'O': '#e67e22'
-    },
+    palette: { 'G': '#4a4a4a', 'D': '#2a2a2a', 'B': '#1a1a1a', 'W': '#ffffff', 'S': '#8b5a2b', 'Y': '#f1c40f', 'O': '#e67e22' },
     rows: [
-      '..........DDDDDDDDDDDD..........',
-      '..........DGGGGGGGGGGD..........',
-      '..........DGGGGGGGGGGD..........',
-      '..........DGGGGGGGGGGD..........',
-      '..........DGGGGGGGGGGD..........',
-      '..........DGGGGGGGGGGD..........',
-      '..........DGGGGGGGGGGD..........',
-      '..........DGGGGGGGGGGD..........',
-      '..........DGGGGGGGGGGD..........',
-      '..........DGGGGGGGGGGD..........',
-      '..........DGGGGGGGGGGD..........',
-      '..........DGGGGGGGGGGD..........',
-      '..........DGGGGGGGGGGD..........',
-      '..........DGGGGGGGGGGD..........',
-      '..........DGGGGGGGGGGD..........',
-      '..........DGGGGGGGGGGD..........',
-      '..........DGGGGGGGGGGD..........',
-      '..........DGGGGGGGGGGD..........',
-      '.........DDGGGGGGGGGGDD.........',
-      '.........DSSSSSSSSSSSSD.........',
-      '.........DSSSSSSSSSSSSD.........',
-      '.........DSSSSSSSSSSSSD.........',
-      '.........DSSSSSSSSSSSSD.........',
-      '.........DSSSSSSSSSSSSD.........',
-      '........DSSSSSSSSSSSSSSD........',
-      '........DSSSSSSSSSSSSSSD........',
-      '........DSSSSSSSSSSSSSSD........',
-      '........DSSSSSSSSSSSSSSD........',
-      '.......DSSSSSSSSSSSSSSSSD.......',
-      '.......DSSSSSSSSSSSSSSSSD.......',
-      '.......DSSSSSSSSSSSSSSSSD.......',
-      '.......DSSSSSSSSSSSSSSSSD.......',
-      '......DSSSSSSSSSSSSSSSSSSD......',
-      '......DSSSSSSSSSSSSSSSSSSD......',
-      '......DSSSSSSSSSSSSSSSSSSD......',
-      '......DSSSSSSSSSSSSSSSSSSD......',
-      '......DSSSSSSSSSSSSSSSSSSD......',
-      '......DSSSSSSSSSSSSSSSSSSD......',
-      '......DSSSSSSSSSSSSSSSSSSD......',
+      '..........DDDDDDDDDDDD..........','..........DGGGGGGGGGGD..........','..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........','..........DGGGGGGGGGGD..........','..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........','..........DGGGGGGGGGGD..........','..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........','..........DGGGGGGGGGGD..........','..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........','..........DGGGGGGGGGGD..........','..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........','..........DGGGGGGGGGGD..........','..........DGGGGGGGGGGD..........',
+      '.........DDGGGGGGGGGGDD.........','.........DSSSSSSSSSSSSD.........','.........DSSSSSSSSSSSSD.........',
+      '.........DSSSSSSSSSSSSD.........','.........DSSSSSSSSSSSSD.........','.........DSSSSSSSSSSSSD.........',
+      '........DSSSSSSSSSSSSSSD........','........DSSSSSSSSSSSSSSD........','........DSSSSSSSSSSSSSSD........',
+      '........DSSSSSSSSSSSSSSD........','.......DSSSSSSSSSSSSSSSSD.......','.......DSSSSSSSSSSSSSSSSD.......',
+      '.......DSSSSSSSSSSSSSSSSD.......','.......DSSSSSSSSSSSSSSSSD.......','......DSSSSSSSSSSSSSSSSSSD......',
+      '......DSSSSSSSSSSSSSSSSSSD......','......DSSSSSSSSSSSSSSSSSSD......','......DSSSSSSSSSSSSSSSSSSD......',
+      '......DSSSSSSSSSSSSSSSSSSD......','......DSSSSSSSSSSSSSSSSSSD......','......DSSSSSSSSSSSSSSSSSSD......',
       '......DSSSSSSSSSSSSSSSSSSD......'
     ]
   }
@@ -546,146 +676,16 @@ const SPRITES = {
 //  10 УРОВНЕЙ
 // =====================================================
 const LEVELS = [
-  [
-    [1,1,1,1,1,1,1,1,1,1,1,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,0,1,0,0,0,0,1,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,0,0,0,1,1,0,0,0,0,1],
-    [1,0,0,0,0,1,1,0,0,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,0,1,0,0,0,0,1,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,1,1,1,1,1,1,1,1,1,1,1]
-  ],
-  [
-    [1,1,1,1,1,1,1,1,1,1,1,1],
-    [1,0,0,0,0,0,1,0,0,0,0,1],
-    [1,0,1,1,0,0,1,0,1,1,0,1],
-    [1,0,1,0,0,0,0,0,0,1,0,1],
-    [1,0,0,0,0,1,1,0,0,0,0,1],
-    [1,0,0,0,0,1,1,0,0,0,0,1],
-    [1,0,1,0,0,0,0,0,0,1,0,1],
-    [1,0,1,1,0,0,1,0,1,1,0,1],
-    [1,0,0,0,0,0,1,0,0,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,1,1,1,1,1,1,1,1,1,1,1]
-  ],
-  [
-    [1,1,1,1,1,1,1,1,1,1,1,1],
-    [1,0,0,0,1,0,0,0,0,0,0,1],
-    [1,0,1,0,1,0,1,1,1,0,0,1],
-    [1,0,1,0,0,0,0,0,1,0,0,1],
-    [1,0,1,1,1,0,1,0,1,0,0,1],
-    [1,0,0,0,1,0,1,0,0,0,0,1],
-    [1,0,0,0,1,0,1,1,1,0,0,1],
-    [1,0,1,0,0,0,0,0,0,0,0,1],
-    [1,0,1,1,1,1,1,0,0,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,1,1,1,1,1,1,1,1,1,1,1]
-  ],
-  [
-    [1,1,1,1,1,1,1,1,1,1,1,1],
-    [1,0,1,0,0,0,0,0,0,1,0,1],
-    [1,0,1,0,1,1,1,1,0,1,0,1],
-    [1,0,0,0,1,0,0,1,0,0,0,1],
-    [1,1,1,0,1,0,0,1,0,1,1,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,1,1,1,0,1,1,1,0,0,1],
-    [1,0,1,0,0,0,0,0,1,0,0,1],
-    [1,0,1,0,1,1,1,0,1,0,0,1],
-    [1,0,0,0,1,0,1,0,0,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,1,1,1,1,1,1,1,1,1,1,1]
-  ],
-  [
-    [1,1,1,1,1,1,1,1,1,1,1,1],
-    [1,0,0,0,0,1,0,0,0,0,0,1],
-    [1,0,1,1,0,1,0,1,1,1,0,1],
-    [1,0,1,0,0,0,0,0,0,1,0,1],
-    [1,0,0,0,1,1,1,1,0,0,0,1],
-    [1,1,1,0,1,0,0,1,0,1,1,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,1,1,1,1,1,1,1,0,0,1],
-    [1,0,1,0,0,0,0,0,1,0,0,1],
-    [1,0,1,0,1,1,1,0,1,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,1,1,1,1,1,1,1,1,1,1,1]
-  ],
-  [
-    [1,1,1,1,1,1,1,1,1,1,1,1],
-    [1,0,1,0,1,0,1,0,1,0,0,1],
-    [1,0,1,0,1,0,1,0,1,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,1,1,0,1,1,1,1,0,1,1,1],
-    [1,0,0,0,1,0,0,1,0,0,0,1],
-    [1,0,1,0,1,0,0,1,0,1,0,1],
-    [1,0,1,0,0,0,0,0,0,1,0,1],
-    [1,0,1,1,1,1,1,1,0,1,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,1,1,1,1,1,1,1,1,1,1,1]
-  ],
-  [
-    [1,1,1,1,1,1,1,1,1,1,1,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,1,1,1,1,1,1,1,1,0,1],
-    [1,0,1,0,0,0,0,0,0,1,0,1],
-    [1,0,1,0,1,1,1,1,0,1,0,1],
-    [1,0,1,0,1,0,0,1,0,1,0,1],
-    [1,0,1,0,0,0,0,0,0,1,0,1],
-    [1,0,1,1,1,1,1,1,0,1,0,1],
-    [1,0,0,0,0,0,0,0,0,1,0,1],
-    [1,1,1,1,1,1,1,1,0,1,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,1,1,1,1,1,1,1,1,1,1,1]
-  ],
-  [
-    [1,1,1,1,1,1,1,1,1,1,1,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,1,0,1,0,1,0,1,0,0,1],
-    [1,0,1,0,1,0,1,0,1,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,1,1,1,1,0,0,1,1,1,1,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,1,0,1,0,1,0,1,0,0,1],
-    [1,0,1,0,1,0,1,0,1,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,1,1,1,1,1,1,1,1,1,1,1]
-  ],
-  [
-    [1,1,1,1,1,1,1,1,1,1,1,1],
-    [1,0,1,0,1,0,1,0,1,0,0,1],
-    [1,0,1,0,1,0,1,0,1,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,1,1,0,1,1,1,1,0,1,1,1],
-    [1,0,0,0,1,0,0,1,0,0,0,1],
-    [1,0,1,0,1,0,0,1,0,1,0,1],
-    [1,0,1,0,0,0,0,0,0,1,0,1],
-    [1,0,1,1,1,1,1,1,0,1,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,1,1,1,1,1,1,1,1,1,1,1]
-  ],
-  [
-    [1,1,1,1,1,1,1,1,1,1,1,1],
-    [1,0,0,0,1,0,0,0,0,0,0,1],
-    [1,0,1,0,1,0,1,1,1,0,0,1],
-    [1,0,1,0,0,0,0,0,1,0,0,1],
-    [1,0,1,1,1,0,1,0,1,0,0,1],
-    [1,0,0,0,1,0,1,0,0,0,0,1],
-    [1,0,0,0,1,0,1,1,1,0,0,1],
-    [1,0,1,0,0,0,0,0,0,0,0,1],
-    [1,0,1,1,1,1,1,0,0,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,0,0,0,0,0,0,0,0,0,1],
-    [1,1,1,1,1,1,1,1,1,1,1,1]
-  ]
+  [[1,1,1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,1,0,0,0,0,1,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,1,1,0,0,0,0,1],[1,0,0,0,0,1,1,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,1,0,0,0,0,1,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1]],
+  [[1,1,1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,1,0,0,0,0,1],[1,0,1,1,0,0,1,0,1,1,0,1],[1,0,1,0,0,0,0,0,0,1,0,1],[1,0,0,0,0,1,1,0,0,0,0,1],[1,0,0,0,0,1,1,0,0,0,0,1],[1,0,1,0,0,0,0,0,0,1,0,1],[1,0,1,1,0,0,1,0,1,1,0,1],[1,0,0,0,0,0,1,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1]],
+  [[1,1,1,1,1,1,1,1,1,1,1,1],[1,0,0,0,1,0,0,0,0,0,0,1],[1,0,1,0,1,0,1,1,1,0,0,1],[1,0,1,0,0,0,0,0,1,0,0,1],[1,0,1,1,1,0,1,0,1,0,0,1],[1,0,0,0,1,0,1,0,0,0,0,1],[1,0,0,0,1,0,1,1,1,0,0,1],[1,0,1,0,0,0,0,0,0,0,0,1],[1,0,1,1,1,1,1,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1]],
+  [[1,1,1,1,1,1,1,1,1,1,1,1],[1,0,1,0,0,0,0,0,0,1,0,1],[1,0,1,0,1,1,1,1,0,1,0,1],[1,0,0,0,1,0,0,1,0,0,0,1],[1,1,1,0,1,0,0,1,0,1,1,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,0,1,1,1,0,1,1,1,0,0,1],[1,0,1,0,0,0,0,0,1,0,0,1],[1,0,1,0,1,1,1,0,1,0,0,1],[1,0,0,0,1,0,1,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1]],
+  [[1,1,1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,1,0,0,0,0,0,1],[1,0,1,1,0,1,0,1,1,1,0,1],[1,0,1,0,0,0,0,0,0,1,0,1],[1,0,0,0,1,1,1,1,0,0,0,1],[1,1,1,0,1,0,0,1,0,1,1,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,0,1,1,1,1,1,1,1,0,0,1],[1,0,1,0,0,0,0,0,1,0,0,1],[1,0,1,0,1,1,1,0,1,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1]],
+  [[1,1,1,1,1,1,1,1,1,1,1,1],[1,0,1,0,1,0,1,0,1,0,0,1],[1,0,1,0,1,0,1,0,1,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,1,1,0,1,1,1,1,0,1,1,1],[1,0,0,0,1,0,0,1,0,0,0,1],[1,0,1,0,1,0,0,1,0,1,0,1],[1,0,1,0,0,0,0,0,0,1,0,1],[1,0,1,1,1,1,1,1,0,1,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1]],
+  [[1,1,1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,0,1,1,1,1,1,1,1,1,0,1],[1,0,1,0,0,0,0,0,0,1,0,1],[1,0,1,0,1,1,1,1,0,1,0,1],[1,0,1,0,1,0,0,1,0,1,0,1],[1,0,1,0,0,0,0,0,0,1,0,1],[1,0,1,1,1,1,1,1,0,1,0,1],[1,0,0,0,0,0,0,0,0,1,0,1],[1,1,1,1,1,1,1,1,0,1,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1]],
+  [[1,1,1,1,1,1,1,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,0,1,0,1,0,1,0,1,0,0,1],[1,0,1,0,1,0,1,0,1,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,0,0,1,1,1,1,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,0,1,0,1,0,1,0,1,0,0,1],[1,0,1,0,1,0,1,0,1,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1]],
+  [[1,1,1,1,1,1,1,1,1,1,1,1],[1,0,1,0,1,0,1,0,1,0,0,1],[1,0,1,0,1,0,1,0,1,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,1,1,0,1,1,1,1,0,1,1,1],[1,0,0,0,1,0,0,1,0,0,0,1],[1,0,1,0,1,0,0,1,0,1,0,1],[1,0,1,0,0,0,0,0,0,1,0,1],[1,0,1,1,1,1,1,1,0,1,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1]],
+  [[1,1,1,1,1,1,1,1,1,1,1,1],[1,0,0,0,1,0,0,0,0,0,0,1],[1,0,1,0,1,0,1,1,1,0,0,1],[1,0,1,0,0,0,0,0,1,0,0,1],[1,0,1,1,1,0,1,0,1,0,0,1],[1,0,0,0,1,0,1,0,0,0,0,1],[1,0,0,0,1,0,1,1,1,0,0,1],[1,0,1,0,0,0,0,0,0,0,0,1],[1,0,1,1,1,1,1,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,0,0,0,0,0,0,0,0,0,0,1],[1,1,1,1,1,1,1,1,1,1,1,1]]
 ];
 
 // =====================================================
@@ -693,10 +693,14 @@ const LEVELS = [
 // =====================================================
 let map, MAP_W, MAP_H;
 let player, enemies, bullets, particles, keys, mouse;
-let score, level, hp, ammo, reloading, reloadTimer;
+let score, level, hp, reloading, reloadTimer;
+let currentWeapon, weaponAmmo;
 let gameRunning, gameOver, shake, pitch;
 let joystickActive, joystickDX, joystickDY;
 let touchLookActive, touchLookLastX;
+let fireCooldown;
+let flashAlpha;
+let muzzleFlash;
 
 // =====================================================
 //  ИНИЦИАЛИЗАЦИЯ
@@ -705,6 +709,8 @@ function initGame() {
   level = 0;
   score = 0;
   hp = 100;
+  currentWeapon = 0;
+  weaponAmmo = WEAPONS.map(w => w.maxAmmo);
   loadLevel(0);
   gameRunning = false;
   gameOver = false;
@@ -730,7 +736,6 @@ function loadLevel(idx) {
   particles = [];
   keys = {};
   mouse = { x: 0, y: 0, down: false, locked: false };
-  ammo = 30;
   reloading = false;
   reloadTimer = 0;
   shake = 0;
@@ -739,6 +744,9 @@ function loadLevel(idx) {
   joystickDX = 0;
   joystickDY = 0;
   touchLookActive = false;
+  fireCooldown = 0;
+  flashAlpha = 0;
+  muzzleFlash = 0;
 
   const enemyCount = 3 + idx * 2;
   for (let i = 0; i < enemyCount; i++) spawnEnemy();
@@ -755,15 +763,29 @@ function showLevelInfo() {
 }
 
 function updateHUD() {
+  const w = WEAPONS[currentWeapon];
   $('scoreVal').textContent = score;
   $('levelVal').textContent = (level + 1) + ' / 10';
-  $('ammoCur').textContent = reloading ? '...' : ammo;
+  $('ammoCur').textContent = reloading ? '...' : weaponAmmo[currentWeapon];
+  $('weaponName').textContent = w.name;
   const hpPct = Math.max(0, hp);
   $('hpFill').style.width = hpPct + '%';
   $('hpText').textContent = Math.max(0, Math.round(hp)) + ' HP';
   if (hpPct > 60) $('hpFill').style.background = 'linear-gradient(90deg, #2ecc71, #27ae60)';
   else if (hpPct > 30) $('hpFill').style.background = 'linear-gradient(90deg, #f39c12, #e67e22)';
   else $('hpFill').style.background = 'linear-gradient(90deg, #e74c3c, #8b0000)';
+}
+
+// =====================================================
+//  СМЕНА ОРУЖИЯ
+// =====================================================
+function switchWeapon(idx) {
+  if (idx < 0 || idx >= WEAPONS.length) return;
+  if (reloading) return;
+  currentWeapon = idx;
+  reloading = false;
+  reloadTimer = 0;
+  updateHUD();
 }
 
 // =====================================================
@@ -787,7 +809,7 @@ function movePlayer(dx, dy) {
 }
 
 // =====================================================
-//  СПАВН ВРАГОВ (разные типы)
+//  СПАВН ВРАГОВ
 // =====================================================
 function spawnEnemy() {
   for (let tries = 0; tries < 100; tries++) {
@@ -798,7 +820,6 @@ function spawnEnemy() {
     const dist = Math.hypot(x - player.x, y - player.y);
     if (dist < 3) continue;
 
-    // Тип врага зависит от уровня
     let type = 'imp';
     let hpBonus = 0;
     if (level >= 5 && Math.random() < 0.4) { type = 'demon'; hpBonus = 20; }
@@ -818,35 +839,103 @@ function spawnEnemy() {
 }
 
 // =====================================================
-//  ВЫСТРЕЛ
+//  ВЫСТРЕЛ (с эффектами)
 // =====================================================
 function playerShoot() {
-  if (reloading || ammo <= 0 || !gameRunning) return;
-  ammo--;
-  shake = 4;
-  updateHUD();
+  if (reloading || !gameRunning || gameOver) return;
 
-  const angle = player.angle;
-  const dx = Math.cos(angle);
-  const dy = Math.sin(angle);
-
-  let closestEnemy = null;
-  let closestDist = Infinity;
-  for (const e of enemies) {
-    const ex = e.x - player.x;
-    const ey = e.y - player.y;
-    const proj = ex * dx + ey * dy;
-    if (proj < 0) continue;
-    const perp = Math.abs(ex * dy - ey * dx);
-    if (perp < 0.4 && proj < closestDist) {
-      closestDist = proj;
-      closestEnemy = e;
-    }
+  const w = WEAPONS[currentWeapon];
+  if (weaponAmmo[currentWeapon] <= 0) {
+    playSound('empty');
+    startReload();
+    return;
   }
 
+  if (fireCooldown > 0) return;
+  fireCooldown = w.fireRate;
+
+  weaponAmmo[currentWeapon]--;
+  updateHUD();
+
+  // Звук
+  playSound(w.sound);
+
+  // Вспышка + отдача
+  flashAlpha = 0.4;
+  muzzleFlash = 6;
+  shake = w.shake;
+  pitch -= w.recoil * 0.1;
+
+  const dx = Math.cos(player.angle);
+  const dy = Math.sin(player.angle);
+
+  // Количество пуль (дробовик — 5)
+  const pelletCount = w.pellets || 1;
+
+  for (let p = 0; p < pelletCount; p++) {
+    const spread = (Math.random() - 0.5) * w.spread * 2;
+    const angle = player.angle + spread;
+    const bdx = Math.cos(angle);
+    const bdy = Math.sin(angle);
+
+    // Луч
+    const hit = castBulletRay(player.x, player.y, bdx, bdy, w, w.damage / pelletCount);
+
+    // Визуальная пуля (трейсер)
+    bullets.push({
+      x: player.x + bdx * 0.3,
+      y: player.y + bdy * 0.3,
+      vx: bdx * 0.5,
+      vy: bdy * 0.5,
+      life: 10,
+      color: w.color,
+      size: w.bulletSize,
+      explosive: w.explosive,
+      plasma: w.plasma,
+      damage: w.damage / pelletCount,
+      from: 'player'
+    });
+  }
+
+  // Гильзы
+  for (let g = 0; g < 3; g++) {
+    particles.push({
+      x: player.x + dx * 0.3,
+      y: player.y + dy * 0.3,
+      vx: -dx * 0.1 + (Math.random() - 0.5) * 0.15,
+      vy: -dy * 0.1 + (Math.random() - 0.5) * 0.15,
+      life: 30,
+      color: '#ffcc00',
+      size: 2,
+      gravity: true
+    });
+  }
+
+  // Дым
+  for (let s = 0; s < 4; s++) {
+    particles.push({
+      x: player.x + dx * 0.5,
+      y: player.y + dy * 0.5,
+      vx: dx * 0.05 + (Math.random() - 0.5) * 0.05,
+      vy: dy * 0.05 + (Math.random() - 0.5) * 0.05,
+      life: 40,
+      color: 'rgba(150,150,150,0.6)',
+      size: 4 + Math.random() * 3
+    });
+  }
+
+  // Если патроны кончились — авто-перезарядка
+  if (weaponAmmo[currentWeapon] <= 0) {
+    setTimeout(startReload, 300);
+  }
+}
+
+// Луч пули — проверка попадания
+function castBulletRay(px, py, dx, dy, weapon, damage) {
+  // Стена
   let wallDist = 0;
-  let wx = player.x, wy = player.y;
-  for (let i = 0; i < 30; i++) {
+  let wx = px, wy = py;
+  for (let i = 0; i < 40; i++) {
     wx += dx * 0.1;
     wy += dy * 0.1;
     const mx = Math.floor(wx), my = Math.floor(wy);
@@ -856,41 +945,152 @@ function playerShoot() {
     }
   }
 
+  // Враги
+  let closestEnemy = null;
+  let closestDist = Infinity;
+  for (const e of enemies) {
+    const ex = e.x - px;
+    const ey = e.y - py;
+    const proj = ex * dx + ey * dy;
+    if (proj < 0) continue;
+    const perp = Math.abs(ex * dy - ey * dx);
+    if (perp < 0.4 && proj < closestDist) {
+      closestDist = proj;
+      closestEnemy = e;
+    }
+  }
+
   if (closestEnemy && closestDist < wallDist) {
-    closestEnemy.hp -= 25;
-    for (let p = 0; p < 6; p++) {
+    // Попадание
+    closestEnemy.hp -= damage;
+    playSound('hit');
+
+    // Частицы крови
+    for (let p = 0; p < 8; p++) {
       particles.push({
-        x: closestEnemy.x, y: closestEnemy.y,
-        vx: (Math.random() - 0.5) * 0.1,
-        vy: (Math.random() - 0.5) * 0.1,
-        life: 15, color: '#ff4444', size: 2 + Math.random() * 2
+        x: closestEnemy.x,
+        y: closestEnemy.y,
+        vx: (Math.random() - 0.5) * 0.15,
+        vy: (Math.random() - 0.5) * 0.15,
+        life: 20,
+        color: '#ff0000',
+        size: 2 + Math.random() * 3
       });
     }
+
+    if (weapon.explosive) {
+      // Взрыв ракеты
+      explode(closestEnemy.x, closestEnemy.y, weapon.explosionRadius, weapon.damage * 0.5);
+    }
+
     if (closestEnemy.hp <= 0) {
       score += 10;
       updateHUD();
-      for (let p = 0; p < 15; p++) {
+      playSound('death');
+      for (let p = 0; p < 25; p++) {
         particles.push({
-          x: closestEnemy.x, y: closestEnemy.y,
-          vx: (Math.random() - 0.5) * 0.2,
-          vy: (Math.random() - 0.5) * 0.2,
-          life: 25, color: '#ff6b6b', size: 3 + Math.random() * 3
+          x: closestEnemy.x,
+          y: closestEnemy.y,
+          vx: (Math.random() - 0.5) * 0.3,
+          vy: (Math.random() - 0.5) * 0.3,
+          life: 30,
+          color: '#ff2222',
+          size: 3 + Math.random() * 4
         });
       }
       enemies.splice(enemies.indexOf(closestEnemy), 1);
     }
+
+    return true;
+  }
+
+  // Попадание в стену — искры
+  if (wallDist > 0) {
+    const hx = px + dx * wallDist;
+    const hy = py + dy * wallDist;
+    for (let p = 0; p < 5; p++) {
+      particles.push({
+        x: hx, y: hy,
+        vx: -dx * 0.1 + (Math.random() - 0.5) * 0.2,
+        vy: -dy * 0.1 + (Math.random() - 0.5) * 0.2,
+        life: 15,
+        color: '#ffaa00',
+        size: 2
+      });
+    }
+    if (weapon.explosive) {
+      explode(hx, hy, weapon.explosionRadius, weapon.damage * 0.5);
+    }
+  }
+  return false;
+}
+
+// Взрыв
+function explode(x, y, radius, damage) {
+  playSound('explosion');
+  shake = 15;
+
+  // Визуал взрыва
+  for (let p = 0; p < 40; p++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 0.1 + Math.random() * 0.3;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 25 + Math.random() * 15,
+      color: ['#ff0000', '#ff6600', '#ffcc00', '#ffff00'][Math.floor(Math.random() * 4)],
+      size: 3 + Math.random() * 4
+    });
+  }
+
+  // Урон врагам в радиусе
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    const d = Math.hypot(e.x - x, e.y - y);
+    if (d < radius) {
+      const falloff = 1 - d / radius;
+      e.hp -= damage * falloff;
+      if (e.hp <= 0) {
+        score += 10;
+        updateHUD();
+        for (let p = 0; p < 15; p++) {
+          particles.push({
+            x: e.x, y: e.y,
+            vx: (Math.random() - 0.5) * 0.3,
+            vy: (Math.random() - 0.5) * 0.3,
+            life: 25,
+            color: '#ff2222',
+            size: 3
+          });
+        }
+        enemies.splice(i, 1);
+      }
+    }
+  }
+
+  // Урон игроку (если близко)
+  const dp = Math.hypot(player.x - x, player.y - y);
+  if (dp < radius) {
+    hp -= damage * 0.3 * (1 - dp / radius);
+    updateHUD();
+    if (hp <= 0) endGame();
   }
 }
 
 function startReload() {
-  if (reloading || ammo === 30) return;
+  if (reloading) return;
+  const w = WEAPONS[currentWeapon];
+  if (weaponAmmo[currentWeapon] === w.maxAmmo) return;
   reloading = true;
-  reloadTimer = 90;
+  reloadTimer = w.reloadTime;
+  playSound('reload');
   updateHUD();
 }
 
 function finishReload() {
-  ammo = 30;
+  const w = WEAPONS[currentWeapon];
+  weaponAmmo[currentWeapon] = w.maxAmmo;
   reloading = false;
   updateHUD();
 }
@@ -901,7 +1101,11 @@ function finishReload() {
 function update() {
   if (!gameRunning || gameOver) return;
 
-  // Движение (клавиатура + джойстик)
+  if (fireCooldown > 0) fireCooldown--;
+  if (flashAlpha > 0) flashAlpha *= 0.85;
+  if (muzzleFlash > 0) muzzleFlash--;
+
+  // Движение
   const run = keys['Shift'] ? player.runSpeed : player.speed;
   let dx = 0, dy = 0;
   const cos = Math.cos(player.angle);
@@ -912,7 +1116,6 @@ function update() {
   if (keys['a'] || keys['A'] || keys['ф'] || keys['Ф']) { dx += sin * run; dy -= cos * run; }
   if (keys['d'] || keys['D'] || keys['в'] || keys['В']) { dx -= sin * run; dy += cos * run; }
 
-  // Джойстик
   if (joystickActive) {
     dx += cos * joystickDY * run * 2 + sin * joystickDX * run * 2;
     dy += sin * joystickDY * run * 2 - cos * joystickDX * run * 2;
@@ -931,15 +1134,25 @@ function update() {
     if (reloadTimer <= 0) finishReload();
   }
 
+  // Пули (визуальные)
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    b.x += b.vx;
+    b.y += b.vy;
+    b.life--;
+    if (b.life <= 0) {
+      if (b.explosive) explode(b.x, b.y, 1.5, 40);
+      bullets.splice(i, 1);
+    }
+  }
+
   // Враги
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
     const angle = Math.atan2(player.y - e.y, player.x - e.x);
     const edx = Math.cos(angle) * e.speed;
     const edy = Math.sin(angle) * e.speed;
-
-    const nx = e.x + edx;
-    const ny = e.y + edy;
+    const nx = e.x + edx, ny = e.y + edy;
     const mx = Math.floor(nx), my = Math.floor(ny);
     if (mx >= 0 && my >= 0 && mx < MAP_W && my < MAP_H && map[my][mx] === 0) {
       e.x = nx; e.y = ny;
@@ -968,7 +1181,6 @@ function update() {
     }
   }
 
-  // Переход на следующий уровень
   if (enemies.length === 0) {
     if (level < LEVELS.length - 1) {
       score += 50;
@@ -1003,7 +1215,6 @@ function castRay(angle) {
   let dist = 0;
   let hit = false;
   let side = 0;
-  let cellX = 0, cellY = 0;
 
   const dx = Math.cos(angle) * step;
   const dy = Math.sin(angle) * step;
@@ -1015,7 +1226,6 @@ function castRay(angle) {
     if (mx < 0 || my < 0 || mx >= MAP_W || my >= MAP_H) break;
     if (map[my][mx] === 1) {
       hit = true;
-      cellX = mx; cellY = my;
       const prevX = Math.floor(x - dx);
       const prevY = Math.floor(y - dy);
       if (prevX !== mx) side = 0; else side = 1;
@@ -1023,11 +1233,11 @@ function castRay(angle) {
     }
   }
   const corrDist = dist * Math.cos(angle - player.angle);
-  return { dist: hit ? corrDist : 20, hit, side, x, y, cellX, cellY };
+  return { dist: hit ? corrDist : 20, hit, side, x, y };
 }
 
 // =====================================================
-//  ОТРИСОВКА СПРАЙТОВ (пиксельные)
+//  ОТРИСОВКА СПРАЙТОВ
 // =====================================================
 function drawPixelSprite(sprite, cx, cy, size) {
   const { w, h, palette, rows } = sprite;
@@ -1064,7 +1274,7 @@ function render() {
 
   const horizon = H / 2 + pitch;
 
-  // Небо (адское)
+  // Небо
   const skyGrad = ctx.createLinearGradient(0, 0, 0, horizon);
   skyGrad.addColorStop(0, '#1a0505');
   skyGrad.addColorStop(1, '#4a1515');
@@ -1082,7 +1292,7 @@ function render() {
   const numRays = Math.min(W, 320);
   const colW = W / numRays;
 
-  // Стены (пиксельная текстура)
+  // Стены
   for (let i = 0; i < numRays; i++) {
     const screenX = i * colW;
     const rayAngle = player.angle - FOV / 2 + (i / numRays) * FOV;
@@ -1094,7 +1304,6 @@ function render() {
       const shade = Math.max(0.2, 1 - ray.dist / 15);
       const sideShade = ray.side === 1 ? 0.7 : 1;
 
-      // Пиксельная текстура (кирпич)
       const baseR = 120, baseG = 40, baseB = 40;
       const brickRow = Math.floor((i % 16) / 8);
       const brickShade = brickRow === 0 ? 0.9 : 1;
@@ -1106,7 +1315,6 @@ function render() {
       ctx.fillStyle = `rgb(${r},${g},${b})`;
       ctx.fillRect(screenX, wallTop, colW + 1, wallHeight);
 
-      // Горизонтальные линии кирпича
       ctx.fillStyle = 'rgba(0,0,0,0.3)';
       const brickH = wallHeight / 8;
       for (let br = 0; br < 8; br++) {
@@ -1116,8 +1324,15 @@ function render() {
   }
 
   drawEnemies();
+  drawBullets();
   drawParticles();
   drawWeapon();
+
+  // Вспышка от выстрела
+  if (flashAlpha > 0.01) {
+    ctx.fillStyle = `rgba(255,200,100,${flashAlpha})`;
+    ctx.fillRect(0, 0, W, H);
+  }
 
   if (reloading) {
     ctx.fillStyle = 'rgba(0,0,0,0.7)';
@@ -1151,21 +1366,55 @@ function drawEnemies() {
     const sprite = SPRITES[e.type];
     const size = Math.max(20, (H / dist) * 0.7);
 
-    // Тень
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
     ctx.beginPath();
     ctx.ellipse(screenX, horizon + size / 2, size * 0.35, size * 0.08, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Спрайт
     drawPixelSprite(sprite, screenX, horizon, size);
 
-    // HP-бар
     const hpPct = e.hp / e.maxHp;
     ctx.fillStyle = 'rgba(0,0,0,0.7)';
     ctx.fillRect(screenX - size * 0.3, horizon - size / 2 - 12, size * 0.6, 5);
     ctx.fillStyle = hpPct > 0.5 ? '#2ecc71' : hpPct > 0.25 ? '#f39c12' : '#e74c3c';
     ctx.fillRect(screenX - size * 0.3, horizon - size / 2 - 12, size * 0.6 * hpPct, 5);
+  }
+}
+
+function drawBullets() {
+  const FOV = Math.PI / 3;
+  for (const b of bullets) {
+    const angle = Math.atan2(b.y - player.y, b.x - player.x);
+    const relAngle = angle - player.angle;
+    if (Math.abs(relAngle) > FOV / 2) continue;
+    const dist = Math.hypot(b.x - player.x, b.y - player.y);
+    const screenX = W / 2 + Math.tan(relAngle) * (W / 2) / Math.tan(FOV / 2);
+    const size = Math.max(4, (b.size / dist) * 20);
+    const horizon = H / 2 + pitch;
+
+    // Свечение
+    if (b.plasma) {
+      const grad = ctx.createRadialGradient(screenX, horizon, 0, screenX, horizon, size * 3);
+      grad.addColorStop(0, 'rgba(0,212,255,0.8)');
+      grad.addColorStop(1, 'rgba(0,212,255,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(screenX, horizon, size * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = b.color;
+    ctx.beginPath();
+    ctx.arc(screenX, horizon, size, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Хвост
+    ctx.strokeStyle = b.color;
+    ctx.lineWidth = size * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(screenX, horizon);
+    ctx.lineTo(screenX - b.vx * 20, horizon - b.vy * 20);
+    ctx.stroke();
   }
 }
 
@@ -1177,10 +1426,10 @@ function drawParticles() {
     if (Math.abs(relAngle) > FOV / 2) continue;
     const dist = Math.hypot(p.x - player.x, p.y - player.y);
     const screenX = W / 2 + Math.tan(relAngle) * (W / 2) / Math.tan(FOV / 2);
-    const size = Math.max(2, (10 / dist) * 10);
+    const size = Math.max(2, (p.size / dist) * 30);
     ctx.globalAlpha = Math.min(1, p.life / 15);
     ctx.fillStyle = p.color;
-    ctx.fillRect(screenX - size / 2, H / 2 - size / 2, size, size);
+    ctx.fillRect(screenX - size / 2, H / 2 + pitch - size / 2, size, size);
   }
   ctx.globalAlpha = 1;
 }
@@ -1188,17 +1437,62 @@ function drawParticles() {
 function drawWeapon() {
   const bobX = Math.sin(player.bob) * 3;
   const bobY = Math.abs(Math.cos(player.bob)) * 3;
+  const w = WEAPONS[currentWeapon];
+
+  // Отдача
+  const recoilY = muzzleFlash > 0 ? muzzleFlash * 4 : 0;
 
   const size = Math.min(W, H) * 0.45;
   const cx = W / 2 + 60 + bobX;
-  const cy = H - size / 2 + 40 + bobY;
+  const cy = H - size / 2 + 40 + bobY + recoilY;
 
   // Тень
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
   ctx.fillRect(cx - size / 2 + 10, cy - size / 2 + 10, size, size);
 
-  // Спрайт дробовика
-  drawPixelSprite(SPRITES.shotgun, cx, cy, size);
+  // Спрайт (для дробовика — свой, для остальных — стилизованный)
+  if (currentWeapon === 1) {
+    drawPixelSprite(SPRITES.shotgun, cx, cy, size);
+  } else {
+    // Стилизованное оружие
+    drawSimpleWeapon(cx, cy, size, w);
+  }
+
+  // Дульная вспышка
+  if (muzzleFlash > 0) {
+    const flashX = cx;
+    const flashY = cy - size * 0.5;
+    const grad = ctx.createRadialGradient(flashX, flashY, 0, flashX, flashY, 40);
+    grad.addColorStop(0, 'rgba(255,255,200,0.9)');
+    grad.addColorStop(0.5, 'rgba(255,200,100,0.5)');
+    grad.addColorStop(1, 'rgba(255,150,0,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(flashX, flashY, 40, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawSimpleWeapon(cx, cy, size, w) {
+  const grad = ctx.createLinearGradient(cx - 30, cy, cx + 30, cy);
+  grad.addColorStop(0, '#3a3a3a');
+  grad.addColorStop(1, '#1a1a1a');
+  ctx.fillStyle = grad;
+
+  // Корпус
+  ctx.fillRect(cx - 20, cy - size * 0.2, 40, size * 0.4);
+
+  // Ствол
+  ctx.fillStyle = '#2a2a2a';
+  ctx.fillRect(cx - 8, cy - size * 0.5, 16, size * 0.3);
+
+  // Цвет акцента (по оружию)
+  ctx.fillStyle = w.color;
+  ctx.fillRect(cx - 15, cy - size * 0.1, 30, 4);
+
+  // Магазин
+  ctx.fillStyle = '#1a1a1a';
+  ctx.fillRect(cx - 10, cy + size * 0.2, 20, size * 0.15);
 }
 
 // =====================================================
@@ -1211,11 +1505,12 @@ function gameLoop() {
 }
 
 // =====================================================
-//  УПРАВЛЕНИЕ: КЛАВИАТУРА + МЫШЬ
+//  УПРАВЛЕНИЕ
 // =====================================================
 document.addEventListener('keydown', e => {
   keys[e.key] = true;
   if (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К') startReload();
+  if (e.key >= '1' && e.key <= '5') switchWeapon(parseInt(e.key, 10) - 1);
 });
 document.addEventListener('keyup', e => { keys[e.key] = false; });
 
@@ -1238,7 +1533,7 @@ document.addEventListener('mousemove', e => {
 });
 
 // =====================================================
-//  УПРАВЛЕНИЕ: МОБИЛЬНОЕ (джойстик + свайп)
+//  МОБИЛЬНОЕ УПРАВЛЕНИЕ
 // =====================================================
 const joystick = $('joystick');
 const joystickKnob = $('joystickKnob');
@@ -1274,7 +1569,6 @@ joystick.addEventListener('touchmove', e => {
       joystickDX = nx * (clampedDist / maxDist);
       joystickDY = ny * (clampedDist / maxDist);
 
-      // Визуал
       joystickKnob.style.transform = `translate(${joystickDX * 40}px, ${joystickDY * 40}px)`;
     }
   }
@@ -1293,12 +1587,11 @@ joystick.addEventListener('touchend', e => {
   }
 }, { passive: false });
 
-// Свайп для поворота (по всему экрану, кроме джойстика/кнопок)
 canvas.addEventListener('touchstart', e => {
   e.preventDefault();
   for (const touch of e.changedTouches) {
-    // Не реагируем на касания в области джойстика/кнопок
-    if (touch.target.closest('.joystick') || touch.target.closest('.fire-btn') || touch.target.closest('.reload-btn')) continue;
+    if (touch.target.closest('.joystick') || touch.target.closest('.fire-btn') ||
+        touch.target.closest('.reload-btn') || touch.target.closest('.weapon-switch')) continue;
     touchLookActive = true;
     touchLookLastX = touch.clientX;
   }
@@ -1320,29 +1613,32 @@ canvas.addEventListener('touchend', e => {
   touchLookActive = false;
 }, { passive: false });
 
-// Кнопка огня
-let fireHold = false;
 $('fireBtn').addEventListener('touchstart', e => {
   e.preventDefault();
-  fireHold = true;
   mouse.down = true;
 }, { passive: false });
 $('fireBtn').addEventListener('touchend', e => {
   e.preventDefault();
-  fireHold = false;
   mouse.down = false;
 }, { passive: false });
 
-// Кнопка перезарядки
 $('reloadBtn').addEventListener('touchstart', e => {
   e.preventDefault();
   startReload();
 }, { passive: false });
 
+document.querySelectorAll('.weapon-switch button').forEach(btn => {
+  btn.addEventListener('touchstart', e => {
+    e.preventDefault();
+    switchWeapon(parseInt(btn.dataset.weapon, 10) - 1);
+  }, { passive: false });
+});
+
 // =====================================================
 //  СТАРТ / КОНЕЦ
 // =====================================================
 function startGame() {
+  initAudio();
   initGame();
   gameRunning = true;
   $('overlay').classList.add('hidden');
@@ -1378,7 +1674,6 @@ $('startBtn').addEventListener('click', startGame);
 $('restartBtn').addEventListener('click', startGame);
 $('winRestartBtn').addEventListener('click', startGame);
 
-// Показываем мобильное управление на сенсорных устройствах сразу
 if (isTouch) {
   $('mobileControls').classList.add('active');
 }

@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Шахматы ♟️</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    background-attachment: fixed;
+    min-height: 100vh;
+    color: #e8e8f5;
+    padding: 24px 16px;
+  }
+
+  .app {
+    max-width: 900px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .topbar { display: flex; align-items: center; gap: 14px; }
+  .back { color: #9a9ab8; text-decoration: none; font-size: 14px; }
+  .back:hover { color: #c9b8ff; }
+  .topbar h1 { font-size: 22px; font-weight: 700; }
+  .topbar p { font-size: 13px; color: #9a9ab8; }
+
+  .panel {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    padding: 18px;
+    backdrop-filter: blur(16px);
+  }
+
+  .controls {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .btn {
+    border: none;
+    border-radius: 12px;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform .15s, box-shadow .2s, opacity .15s;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn.primary {
+    background: linear-gradient(135deg, #7c5cff, #ff6b9d);
+    color: #fff;
+    box-shadow: 0 8px 20px rgba(124,92,255,0.35);
+  }
+  .btn.ghost {
+    background: rgba(255,255,255,0.08);
+    color: #e8e8f5;
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .btn.tiny {
+    background: rgba(255,255,255,0.1);
+    color: #e8e8f5;
+    padding: 6px 12px;
+    font-size: 12px;
+    border-radius: 10px;
+  }
+
+  select {
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 10px 12px;
+    color: #e8e8f5;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    cursor: pointer;
+  }
+  select:focus { border-color: #7c5cff; }
+
+  .checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: #e8e8f5;
+    cursor: pointer;
+    user-select: none;
+  }
+  .checkbox-label input {
+    width: 18px; height: 18px;
+    accent-color: #7c5cff;
+    cursor: pointer;
+  }
+
+  .status-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    font-size: 13px;
+    color: #9a9ab8;
+  }
+  .status-badge {
+    background: rgba(124,92,255,0.2);
+    color: #c9b8ff;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-weight: 600;
+    font-size: 12px;
+  }
+  .status-badge.check {
+    background: rgba(255,180,0,0.25);
+    color: #ffd98a;
+  }
+  .status-badge.mate {
+    background: rgba(255,107,107,0.25);
+    color: #ff9b9b;
+  }
+
+  /* ===== ДОСКА ===== */
+  .board-wrap {
+    display: flex;
+    justify-content: center;
+    margin-top: 14px;
+  }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    width: min(92vw, 560px);
+    aspect-ratio: 1 / 1;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.6);
+    border: 2px solid rgba(255,255,255,0.15);
+    user-select: none;
+  }
+
+  .sq {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(28px, 7vw, 52px);
+    line-height: 1;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .sq.light { background: #eadfc8; }
+  .sq.dark  { background: #8a6f4e; }
+
+  .sq.selected { box-shadow: inset 0 0 0 4px #7c5cff; }
+  .sq.last-move { background-image: linear-gradient(rgba(255,210,100,0.45), rgba(255,210,100,0.45)); }
+  .sq.hint {
+    box-shadow: inset 0 0 0 4px #6bcb77;
+  }
+  .sq.hint-target::after {
+    content: '';
+    position: absolute;
+    width: 30%; height: 30%;
+    border-radius: 50%;
+    background: rgba(107,203,119,0.75);
+    box-shadow: 0 0 12px rgba(107,203,119,0.9);
+  }
+  .sq.possible::after {
+    content: '';
+    position: absolute;
+    width: 28%; height: 28%;
+    border-radius: 50%;
+    background: rgba(60,60,60,0.35);
+  }
+  .sq.possible.capture::after {
+    width: 80%; height: 80%;
+    background: transparent;
+    border: 4px solid rgba(255,107,107,0.7);
+    border-radius: 50%;
+  }
+
+  .piece {
+    position: relative;
+    z-index: 1;
+    transition: transform .12s;
+    text-shadow: 0 2px 3px rgba(0,0,0,0.45);
+  }
+  .piece.white { color: #ffffff; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6)); }
+  .piece.black { color: #1a1a1a; filter: drop-shadow(0 1px 2px rgba(255,255,255,0.3)); }
+  .sq:hover .piece { transform: scale(1.08); }
+
+  .coord {
+    position: absolute;
+    font-size: 10px;
+    font-weight: 700;
+    opacity: 0.65;
+    pointer-events: none;
+  }
+  .coord.file { bottom: 2px; right: 4px; }
+  .coord.rank { top: 2px; left: 4px; }
+  .sq.light .coord { color: #6b5433; }
+  .sq.dark  .coord { color: #f0e6d2; }
+
+  .footer {
+    text-align: center;
+    font-size: 12px;
+    color: #6a6a8a;
+    padding: 8px 0;
+  }
+
+  .promo-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15,12,41,0.8);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  .promo-overlay.hidden { display: none; }
+  .promo-box {
+    background: #24243e;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 18px;
+    padding: 24px;
+    text-align: center;
+  }
+  .promo-box h3 { margin-bottom: 14px; font-size: 16px; }
+  .promo-choices { display: flex; gap: 12px; }
+  .promo-choices button {
+    font-size: 40px;
+    width: 70px; height: 70px;
+    border-radius: 14px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    cursor: pointer;
+    transition: transform .15s, background .2s;
+    color: #fff;
+  }
+  .promo-choices button:hover {
+    transform: scale(1.1);
+    background: rgba(124,92,255,0.3);
+  }
+
+  .thinking {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: #7c5cff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 520px) {
+    .controls { flex-direction: column; align-items: stretch; }
+    .btn { width: 100%; }
+    select { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <a href="index.html" class="back">← На главную</a>
+    <div>
+      <h1>♟️ Шахматы</h1>
+      <p>10 уровней сложности • подсказки ходов • красивая графика</p>
+    </div>
+  </div>
+
+  <section class="panel">
+    <div class="controls">
+      <button id="newGameBtn" class="btn primary">🔄 Новая игра</button>
+      <button id="undoBtn" class="btn ghost" disabled>↩ Отменить ход</button>
+
+      <select id="levelSelect" title="Уровень сложности">
+        <option value="0">Уровень 1 — новичок</option>
+        <option value="1">Уровень 2</option>
+        <option value="2">Уровень 3</option>
+        <option value="3">Уровень 4</option>
+        <option value="4">Уровень 5</option>
+        <option value="5">Уровень 6</option>
+        <option value="6">Уровень 7</option>
+        <option value="7">Уровень 8</option>
+        <option value="8">Уровень 9</option>
+        <option value="9">Уровень 10 — гроссмейстер</option>
+      </select>
+
+      <label class="checkbox-label">
+        <input type="checkbox" id="hintCheck">
+        <span>💡 Показывать правильный ход</span>
+      </label>
+    </div>
+
+    <div class="status-row">
+      <span id="statusText">Твой ход (белые)</span>
+      <span id="statusBadge" class="status-badge">Уровень 5</span>
+    </div>
+
+    <div class="board-wrap">
+      <div class="board" id="board"></div>
+    </div>
+  </section>
+
+  <div class="footer">Минимакс + альфа-бета • без внешних библиотек • работает офлайн</div>
+
+</div>
+
+<div class="promo-overlay hidden" id="promoOverlay">
+  <div class="promo-box">
+    <h3>Выбери фигуру для превращения</h3>
+    <div class="promo-choices" id="promoChoices"></div>
+  </div>
+</div>
+
+<script>
+// =====================================================
+//  ШАХМАТЫ: ПОЛНАЯ ЛОГИКА
+// =====================================================
+// Доска: массив 64, индекс 0 = a8, 63 = h1
+// Фигуры: 'P','N','B','R','Q','K' (белые) и 'p','n','b','r','q','k' (чёрные)
+
+const PIECE_UNICODE = {
+  'K': '♔', 'Q': '♕', 'R': '♖', 'B': '♗', 'N': '♘', 'P': '♙',
+  'k': '♚', 'q': '♛', 'r': '♜', 'b': '♝', 'n': '♞', 'p': '♟'
+};
+
+const FILES = 'abcdefgh';
+const RANKS = '87654321';
+
+// ---------- Утилиты ----------
+const idx = (r, c) => r * 8 + c;
+const rowOf = i => Math.floor(i / 8);
+const colOf = i => i % 8;
+const isWhite = p => p && p === p.toUpperCase();
+const isBlack = p => p && p === p.toLowerCase();
+const isEnemy = (p, color) => p && (color === 'w' ? isBlack(p) : isWhite(p));
+
+function initialBoard() {
+  return [
+    'r','n','b','q','k','b','n','r',
+    'p','p','p','p','p','p','p','p',
+    '', '', '', '', '', '', '', '',
+    '', '', '', '', '', '', '', '',
+    '', '', '', '', '', '', '', '',
+    '', '', '', '', '', '', '', '',
+    'P','P','P','P','P','P','P','P',
+    'R','N','B','Q','K','B','N','R'
+  ];
+}
+
+// ---------- Состояние игры ----------
+let board = initialBoard();
+let turn = 'w'; // 'w' или 'b'
+let selected = null;
+let possibleMoves = []; // [{from, to, promo?, enPassant?, castle?}]
+let lastMove = null; // {from, to}
+let castlingRights = { wK: true, wQ: true, bK: true, bQ: true };
+let enPassantTarget = null; // индекс или null
+let halfmoveClock = 0;
+let moveHistory = []; // для отмены
+let gameOver = false;
+let gameOverReason = '';
+let hintMove = null; // {from, to}
+let isThinking = false;
+
+// =====================================================
+//  ГЕНЕРАЦИЯ ХОДОВ
+// =====================================================
+// Возвращает массив ходов {from, to, promo, enPassant, castle}
+function generateMoves(bd, color, epTarget, castling) {
+  const moves = [];
+  const dir = color === 'w' ? -1 : 1; // пешки
+
+  for (let i = 0; i < 64; i++) {
+    const p = bd[i];
+    if (!p) continue;
+    if (color === 'w' && !isWhite(p)) continue;
+    if (color === 'b' && !isBlack(p)) continue;
+
+    const r = rowOf(i), c = colOf(i);
+    const lower = p.toLowerCase();
+
+    if (lower === 'p') {
+      // Пешка: ход вперёд
+      const nr = r + dir;
+      if (nr >= 0 && nr < 8) {
+        const fwd = idx(nr, c);
+        if (!bd[fwd]) {
+          addPawnMoves(moves, i, fwd, color);
+          // двойной ход с начальной позиции
+          const startRow = color === 'w' ? 6 : 1;
+          const nr2 = r + dir * 2;
+          if (r === startRow) {
+            const fwd2 = idx(nr2, c);
+            if (!bd[fwd2]) {
+              moves.push({ from: i, to: fwd2, double: true });
+            }
+          }
+        }
+        // Взятие по диагонали
+        for (const dc of [-1, 1]) {
+          const nc = c + dc;
+          if (nc < 0 || nc > 7) continue;
+          const target = idx(nr, nc);
+          if (isEnemy(bd[target], color)) {
+            addPawnMoves(moves, i, target, color);
+          } else if (epTarget === target && !bd[target]) {
+            moves.push({ from: i, to: target, enPassant: true });
+          }
+        }
+      }
+    } else if (lower === 'n') {
+      const deltas = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+      for (const [dr, dc] of deltas) {
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
+        const t = idx(nr, nc);
+        if (!bd[t] || isEnemy(bd[t], color)) {
+          moves.push({ from: i, to: t });
+        }
+      }
+    } else if (lower === 'b' || lower === 'r' || lower === 'q') {
+      const dirs = [];
+      if (lower === 'b' || lower === 'q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+      if (lower === 'r' || lower === 'q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+      for (const [dr, dc] of dirs) {
+        let nr = r + dr, nc = c + dc;
+        while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+          const t = idx(nr, nc);
+          if (!bd[t]) {
+            moves.push({ from: i, to: t });
+          } else {
+            if (isEnemy(bd[t], color)) moves.push({ from: i, to: t });
+            break;
+          }
+          nr += dr; nc += dc;
+        }
+      }
+    } else if (lower === 'k') {
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const nr = r + dr, nc = c + dc;
+          if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
+          const t = idx(nr, nc);
+          if (!bd[t] || isEnemy(bd[t], color)) {
+            moves.push({ from: i, to: t });
+          }
+        }
+      }
+      // Рокировка
+      if (color === 'w' && r === 7 && c === 4) {
+        if (castling.wK && !bd[idx(7,5)] && !bd[idx(7,6)] &&
+            bd[idx(7,7)] === 'R' &&
+            !isSquareAttacked(bd, idx(7,4), 'b') &&
+            !isSquareAttacked(bd, idx(7,5), 'b') &&
+            !isSquareAttacked(bd, idx(7,6), 'b')) {
+          moves.push({ from: i, to: idx(7,6), castle: 'K' });
+        }
+        if (castling.wQ && !bd[idx(7,3)] && !bd[idx(7,2)] && !bd[idx(7,1)] &&
+            bd[idx(7,0)] === 'R' &&
+            !isSquareAttacked(bd, idx(7,4), 'b') &&
+            !isSquareAttacked(bd, idx(7,3), 'b') &&
+            !isSquareAttacked(bd, idx(7,2), 'b')) {
+          moves.push({ from: i, to: idx(7,2), castle: 'Q' });
+        }
+      }
+      if (color === 'b' && r === 0 && c === 4) {
+        if (castling.bK && !bd[idx(0,5)] && !bd[idx(0,6)] &&
+            bd[idx(0,7)] === 'r' &&
+            !isSquareAttacked(bd, idx(0,4), 'w') &&
+            !isSquareAttacked(bd, idx(0,5), 'w') &&
+            !isSquareAttacked(bd, idx(0,6), 'w')) {
+          moves.push({ from: i, to: idx(0,6), castle: 'K' });
+        }
+        if (castling.bQ && !bd[idx(0,3)] && !bd[idx(0,2)] && !bd[idx(0,1)] &&
+            bd[idx(0,0)] === 'r' &&
+            !isSquareAttacked(bd, idx(0,4), 'w') &&
+            !isSquareAttacked(bd, idx(0,3), 'w') &&
+            !isSquareAttacked(bd, idx(0,2), 'w')) {
+          moves.push({ from: i, to: idx(0,2), castle: 'Q' });
+        }
+      }
+    }
+  }
+
+  return moves;
+}
+
+function addPawnMoves(moves, from, to, color) {
+  const r = rowOf(to);
+  const promoRow = color === 'w' ? 0 : 7;
+  if (r === promoRow) {
+    for (const promo of ['q','r','b','n']) {
+      moves.push({ from, to, promo });
+    }
+  } else {
+    moves.push({ from, to });
+  }
+}
+
+// Атакована ли клетка фигурами цвета enemyColor
+function isSquareAttacked(bd, sq, enemyColor) {
+  const r = rowOf(sq), c = colOf(sq);
+  // Пешки
+  const pawnDir = enemyColor === 'w' ? 1 : -1; // откуда может прийти пешка
+  for (const dc of [-1, 1]) {
+    const pr = r + pawnDir, pc = c + dc;
+    if (pr >= 0 && pr < 8 && pc >= 0 && pc < 8) {
+      const p = bd[idx(pr, pc)];
+      if (p && ((enemyColor === 'w' && p === 'P') || (enemyColor === 'b' && p === 'p'))) {
+        return true;
+      }
+    }
+  }
+  // Кони
+  const knightDeltas = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+  for (const [dr, dc] of knightDeltas) {
+    const nr = r + dr, nc = c + dc;
+    if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
+    const p = bd[idx(nr, nc)];
+    if (p && ((enemyColor === 'w' && p === 'N') || (enemyColor === 'b' && p === 'n'))) {
+      return true;
+    }
+  }
+  // Слон/ферзь по диагонали
+  for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]) {
+    let nr = r + dr, nc = c + dc;
+    while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+      const p = bd[idx(nr, nc)];
+      if (p) {
+        if (enemyColor === 'w' && (p === 'B' || p === 'Q')) return true;
+        if (enemyColor === 'b' && (p === 'b' || p === 'q')) return true;
+        break;
+      }
+      nr += dr; nc += dc;
+    }
+  }
+  // Ладья/ферзь по прямой
+  for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+    let nr = r + dr, nc = c + dc;
+    while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+      const p = bd[idx(nr, nc)];
+      if (p) {
+        if (enemyColor === 'w' && (p === 'R' || p === 'Q')) return true;
+        if (enemyColor === 'b' && (p === 'r' || p === 'q')) return true;
+        break;
+      }
+      nr += dr; nc += dc;
+    }
+  }
+  // Король
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      const nr = r + dr, nc = c + dc;
+      if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
+      const p = bd[idx(nr, nc)];
+      if (p && ((enemyColor === 'w' && p === 'K') || (enemyColor === 'b' && p === 'k'))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function findKing(bd, color) {
+  const k = color === 'w' ? 'K' : 'k';
+  for (let i = 0; i < 64; i++) if (bd[i] === k) return i;
+  return -1;
+}
+
+function isInCheck(bd, color) {
+  const k = findKing(bd, color);
+  if (k < 0) return false;
+  return isSquareAttacked(bd, k, color === 'w' ? 'b' : 'w');
+}
+
+// Применяет ход к доске, возвращает новое состояние
+function applyMove(bd, move, castling, epTarget) {
+  const nb = bd.slice();
+  const piece = nb[move.from];
+  const color = isWhite(piece) ? 'w' : 'b';
+
+  nb[move.to] = move.promo
+    ? (color === 'w' ? move.promo.toUpperCase() : move.promo)
+    : piece;
+  nb[move.from] = '';
+
+  // Взятие на проходе
+  if (move.enPassant) {
+    const capturedSq = idx(rowOf(move.from), colOf(move.to));
+    nb[capturedSq] = '';
+  }
+
+  // Рокировка — двигаем ладью
+  if (move.castle === 'K') {
+    const r = rowOf(move.from);
+    nb[idx(r, 5)] = nb[idx(r, 7)];
+    nb[idx(r, 7)] = '';
+  }
+  if (move.castle === 'Q') {
+    const r = rowOf(move.from);
+    nb[idx(r, 3)] = nb[idx(r, 0)];
+    nb[idx(r, 0)] = '';
+  }
+
+  // Обновляем права рокировки
+  const nc = { ...castling };
+  if (piece === 'K') { nc.wK = false; nc.wQ = false; }
+  if (piece === 'k') { nc.bK = false; nc.bQ = false; }
+  if (move.from === idx(7,0) || move.to === idx(7,0)) nc.wQ = false;
+  if (move.from === idx(7,7) || move.to === idx(7,7)) nc.wK = false;
+  if (move.from === idx(0,0) || move.to === idx(0,0)) nc.bQ = false;
+  if (move.from === idx(0,7) || move.to === idx(0,7)) nc.bK = false;
+
+  // Новый en passant
+  const nep = move.double ? idx(rowOf(move.from) + (color === 'w' ? -1 : 1), colOf(move.from)) : null;
+
+  return { board: nb, castling: nc, enPassant: nep };
+}
+
+// Легальные ходы (не оставляющие короля под шахом)
+function legalMoves(bd, color, castling, epTarget) {
+  const all = generateMoves(bd, color, epTarget, castling);
+  const legal = [];
+  for (const m of all) {
+    const res = applyMove(bd, m, castling, epTarget);
+    if (!isInCheck(res.board, color)) legal.push(m);
+  }
+  return legal;
+}
+
+// =====================================================
+//  ОЦЕНКА ПОЗИЦИИ
+// =====================================================
+const PIECE_VALUE = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+
+// Простые таблицы позиций (бонус за центр и развитие)
+const PAWN_TABLE = [
+  0,0,0,0,0,0,0,0,
+  50,50,50,50,50,50,50,50,
+  10,10,20,30,30,20,10,10,
+  5,5,10,25,25,10,5,5,
+  0,0,0,20,20,0,0,0,
+  5,-5,-10,0,0,-10,-5,5,
+  5,10,10,-20,-20,10,10,5,
+  0,0,0,0,0,0,0,0
+];
+const KNIGHT_TABLE = [
+  -50,-40,-30,-30,-30,-30,-40,-50,
+  -40,-20,0,0,0,0,-20,-40,
+  -30,0,10,15,15,10,0,-30,
+  -30,5,15,20,20,15,5,-30,
+  -30,0,15,20,20,15,0,-30,
+  -30,5,10,15,15,10,5,-30,
+  -40,-20,0,5,5,0,-20,-40,
+  -50,-40,-30,-30,-30,-30,-40,-50
+];
+const BISHOP_TABLE = [
+  -20,-10,-10,-10,-10,-10,-10,-20,
+  -10,0,0,0,0,0,0,-10,
+  -10,0,5,10,10,5,0,-10,
+  -10,5,5,10,10,5,5,-10,
+  -10,0,10,10,10,10,0,-10,
+  -10,10,10,10,10,10,10,-10,
+  -10,5,0,0,0,0,5,-10,
+  -20,-10,-10,-10,-10,-10,-10,-20
+];
+
+function evaluate(bd) {
+  let score = 0;
+  for (let i = 0; i < 64; i++) {
+    const p = bd[i];
+    if (!p) continue;
+    const lower = p.toLowerCase();
+    const val = PIECE_VALUE[lower] || 0;
+    let posBonus = 0;
+    if (lower === 'p') posBonus = PAWN_TABLE[i];
+    if (lower === 'n') posBonus = KNIGHT_TABLE[i];
+    if (lower === 'b') posBonus = BISHOP_TABLE[i];
+
+    if (isWhite(p)) score += val + posBonus;
+    else score -= val + posBonus;
+  }
+  return score; // положительный — в пользу белых
+}
+
+// =====================================================
+//  МИНИМАКС + АЛЬФА-БЕТА
+// =====================================================
+function minimax(bd, depth, alpha, beta, maximizing, castling, epTarget) {
+  const color = maximizing ? 'w' : 'b';
+  const moves = legalMoves(bd, color, castling, epTarget);
+
+  if (moves.length === 0) {
+    if (isInCheck(bd, color)) {
+      return maximizing ? -100000 + (10 - depth) : 100000 - (10 - depth);
+    }
+    return 0; // пат
+  }
+
+  if (depth === 0) {
+    return evaluate(bd);
+  }
+
+  // Сортировка ходов: сначала взятия, потом остальные
+  moves.sort((a, b) => {
+    const ca = bd[a.to] ? 1 : 0;
+    const cb = bd[b.to] ? 1 : 0;
+    return cb - ca;
+  });
+
+  if (maximizing) {
+    let best = -Infinity;
+    for (const m of moves) {
+      const res = applyMove(bd, m, castling, epTarget);
+      const val = minimax(res.board, depth - 1, alpha, beta, false, res.castling, res.enPassant);
+      if (val > best) best = val;
+      if (best > alpha) alpha = best;
+      if (beta <= alpha) break;
+    }
+    return best;
+  } else {
+    let best = Infinity;
+    for (const m of moves) {
+      const res = applyMove(bd, m, castling, epTarget);
+      const val = minimax(res.board, depth - 1, alpha, beta, true, res.castling, res.enPassant);
+      if (val < best) best = val;
+      if (best < beta) beta = best;
+      if (beta <= alpha) break;
+    }
+    return best;
+  }
+}
+
+// Поиск лучшего хода для цвета
+function findBestMove(bd, color, castling, epTarget, depth) {
+  const moves = legalMoves(bd, color, castling, epTarget);
+  if (moves.length === 0) return null;
+
+  // Случайный выбор на уровне 1, чтобы было интереснее
+  if (depth <= 1) {
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+
+  const maximizing = color === 'w';
+  let bestVal = maximizing ? -Infinity : Infinity;
+  let bestMoves = [];
+
+  // Сортировка
+  moves.sort((a, b) => {
+    const ca = bd[a.to] ? 1 : 0;
+    const cb = bd[b.to] ? 1 : 0;
+    return cb - ca;
+  });
+
+  for (const m of moves) {
+    const res = applyMove(bd, m, castling, epTarget);
+    const val = minimax(res.board, depth - 1, -Infinity, Infinity, !maximizing, res.castling, res.enPassant);
+    if (maximizing) {
+      if (val > bestVal) { bestVal = val; bestMoves = [m]; }
+      else if (val === bestVal) bestMoves.push(m);
+    } else {
+      if (val < bestVal) { bestVal = val; bestMoves = [m]; }
+      else if (val === bestVal) bestMoves.push(m);
+    }
+  }
+
+  // Случайный выбор среди равных
+  return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+}
+
+// Уровни сложности → глубина поиска
+const LEVEL_DEPTH = [1, 1, 2, 2, 3, 3, 4, 4, 5, 6];
+const LEVEL_NAMES = [
+  'новичок', 'лёгкий', 'средний', 'средний+', 'сложный',
+  'сложный+', 'эксперт', 'эксперт+', 'мастер', 'гроссмейстер'
+];
+
+function currentLevel() {
+  return parseInt($('levelSelect').value, 10);
+}
+
+function currentDepth() {
+  return LEVEL_DEPTH[currentLevel()] || 3;
+}
+
+// =====================================================
+//  ОТРИСОВКА ДОСКИ
+// =====================================================
+function renderBoard() {
+  const boardEl = $('board');
+  boardEl.innerHTML = '';
+
+  for (let i = 0; i < 64; i++) {
+    const r = rowOf(i), c = colOf(i);
+    const sq = document.createElement('div');
+    sq.className = 'sq ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+    sq.dataset.idx = i;
+
+    // Координаты
+    if (r === 7) {
+      const f = document.createElement('span');
+      f.className = 'coord file';
+      f.textContent = FILES[c];
+      sq.appendChild(f);
+    }
+    if (c === 0) {
+      const rk = document.createElement('span');
+      rk.className = 'coord rank';
+      rk.textContent = RANKS[r];
+      sq.appendChild(rk);
+    }
+
+    // Подсветка последнего хода
+    if (lastMove && (i === lastMove.from || i === lastMove.to)) {
+      sq.classList.add('last-move');
+    }
+
+    // Подсветка подсказки
+    if (hintMove && (i === hintMove.from || i === hintMove.to)) {
+      sq.classList.add('hint');
+      if (i === hintMove.to) sq.classList.add('hint-target');
+    }
+
+    // Выделение выбранной клетки
+    if (selected === i) sq.classList.add('selected');
+
+    // Возможные ходы
+    const mv = possibleMoves.find(m => m.to === i);
+    if (mv) {
+      sq.classList.add('possible');
+      if (board[i]) sq.classList.add('capture');
+    }
+
+    // Фигура
+    const p = board[i];
+    if (p) {
+      const pieceEl = document.createElement('span');
+      pieceEl.className = 'piece ' + (isWhite(p) ? 'white' : 'black');
+      pieceEl.textContent = PIECE_UNICODE[p];
+      sq.appendChild(pieceEl);
+    }
+
+    sq.addEventListener('click', () => onSquareClick(i));
+    boardEl.appendChild(sq);
+  }
+}
+
+// =====================================================
+//  ОБРАБОТКА КЛИКОВ
+// =====================================================
+function onSquareClick(i) {
+  if (gameOver || isThinking) return;
+
+  // Клик по возможному ходу
+  const mv = possibleMoves.find(m => m.to === i);
+  if (mv) {
+    if (mv.promo) {
+      showPromotion(mv);
+    } else {
+      makeMove(mv);
+    }
+    return;
+  }
+
+  // Клик по своей фигуре
+  const p = board[i];
+  if (p && ((turn === 'w' && isWhite(p)) || (turn === 'b' && isBlack(p)))) {
+    selected = i;
+    possibleMoves = legalMoves(board, turn, castlingRights, enPassantTarget)
+      .filter(m => m.from === i);
+    renderBoard();
+    return;
+  }
+
+  // Клик по пустой клетке — сброс
+  selected = null;
+  possibleMoves = [];
+  renderBoard();
+}
+
+// =====================================================
+//  ПРЕВРАЩЕНИЕ ПЕШКИ
+// =====================================================
+function showPromotion(move) {
+  const overlay = $('promoOverlay');
+  const choices = $('promoChoices');
+  choices.innerHTML = '';
+
+  const color = turn;
+  const pieces = ['q', 'r', 'b', 'n'];
+  pieces.forEach(p => {
+    const btn = document.createElement('button');
+    const code = color === 'w' ? p.toUpperCase() : p;
+    btn.textContent = PIECE_UNICODE[code];
+    btn.style.color = color === 'w' ? '#fff' : '#1a1a1a';
+    btn.addEventListener('click', () => {
+      overlay.classList.add('hidden');
+      move.promo = p;
+      makeMove(move);
+    });
+    choices.appendChild(btn);
+  });
+
+  overlay.classList.remove('hidden');
+}
+
+// =====================================================
+//  ВЫПОЛНЕНИЕ ХОДА
+// =====================================================
+function makeMove(move) {
+  // Сохраняем историю для отмены
+  moveHistory.push({
+    board: board.slice(),
+    turn,
+    castling: { ...castlingRights },
+    enPassant: enPassantTarget,
+    lastMove,
+    halfmove: halfmoveClock
+  });
+
+  const res = applyMove(board, move, castlingRights, enPassantTarget);
+  board = res.board;
+  castlingRights = res.castling;
+  enPassantTarget = res.enPassant;
+
+  // Полуходовый счётчик
+  const movedPiece = moveHistory[moveHistory.length - 1].board[move.from];
+  const wasCapture = !!moveHistory[moveHistory.length - 1].board[move.to] || move.enPassant;
+  if (movedPiece && movedPiece.toLowerCase() === 'p' || wasCapture) {
+    halfmoveClock = 0;
+  } else {
+    halfmoveClock++;
+  }
+
+  lastMove = { from: move.from, to: move.to };
+  selected = null;
+  possibleMoves = [];
+  hintMove = null;
+
+  // Смена хода
+  turn = turn === 'w' ? 'b' : 'w';
+
+  renderBoard();
+  updateStatus();
+
+  // Проверка окончания
+  if (checkGameOver()) return;
+
+  // Если включена подсказка — обновить
+  if ($('hintCheck').checked) {
+    updateHint();
+  }
+
+  // Ход ИИ (чёрные)
+  if (turn === 'b' && !gameOver) {
+    setTimeout(aiMove, 300);
+  }
+}
+
+// =====================================================
+//  ХОД ИИ
+// =====================================================
+function aiMove() {
+  if (gameOver || turn !== 'b') return;
+
+  isThinking = true;
+  updateStatus();
+
+  setTimeout(() => {
+    const depth = currentDepth();
+    const move = findBestMove(board, 'b', castlingRights, enPassantTarget, depth);
+    isThinking = false;
+
+    if (!move) {
+      checkGameOver();
+      updateStatus();
+      return;
+    }
+
+    makeMove(move);
+  }, 50);
+}
+
+// =====================================================
+//  ПРОВЕРКА ОКОНЧАНИЯ ИГРЫ
+// =====================================================
+function checkGameOver() {
+  const moves = legalMoves(board, turn, castlingRights, enPassantTarget);
+  if (moves.length === 0) {
+    if (isInCheck(board, turn)) {
+      gameOver = true;
+      gameOverReason = turn === 'w' ? 'Мат! Победили чёрные' : 'Мат! Победили белые';
+    } else {
+      gameOver = true;
+      gameOverReason = 'Пат! Ничья';
+    }
+    return true;
+  }
+  if (halfmoveClock >= 100) {
+    gameOver = true;
+    gameOverReason = 'Ничья (правило 50 ходов)';
+    return true;
+  }
+  return false;
+}
+
+// =====================================================
+//  СТАТУС
+// =====================================================
+function updateStatus() {
+  const statusText = $('statusText');
+  const statusBadge = $('statusBadge');
+
+  statusBadge.textContent = `Уровень ${currentLevel() + 1} — ${LEVEL_NAMES[currentLevel()]}`;
+  statusBadge.className = 'status-badge';
+
+  if (gameOver) {
+    statusText.textContent = gameOverReason;
+    statusBadge.classList.add('mate');
+    return;
+  }
+
+  if (isThinking) {
+    statusText.innerHTML = '<span class="thinking"></span> ИИ думает...';
+    return;
+  }
+
+  const check = isInCheck(board, turn);
+  if (check) {
+    statusText.textContent = `Шах! Ход ${turn === 'w' ? 'белых' : 'чёрных'}`;
+    statusBadge.classList.add('check');
+  } else {
+    statusText.textContent = `Ход ${turn === 'w' ? 'белых' : 'чёрных'}`;
+  }
+}
+
+// =====================================================
+//  ПОДСКАЗКИ ХОДОВ
+// =====================================================
+function updateHint() {
+  if (gameOver) { hintMove = null; renderBoard(); return; }
+  if (turn !== 'w') { hintMove = null; renderBoard(); return; }
+
+  // Ищем лучший ход для белых (глубина 3)
+  const move = findBestMove(board, 'w', castlingRights, enPassantTarget, 3);
+  hintMove = move ? { from: move.from, to: move.to } : null;
+  renderBoard();
+}
+
+// =====================================================
+//  НОВАЯ ИГРА / ОТМЕНА
+// =====================================================
+function newGame() {
+  board = initialBoard();
+  turn = 'w';
+  selected = null;
+  possibleMoves = [];
+  lastMove = null;
+  castlingRights = { wK: true, wQ: true, bK: true, bQ: true };
+  enPassantTarget = null;
+  halfmoveClock = 0;
+  moveHistory = [];
+  gameOver = false;
+  gameOverReason = '';
+  hintMove = null;
+  isThinking = false;
+
+  renderBoard();
+  updateStatus();
+  if ($('hintCheck').checked) updateHint();
+}
+
+function undoMove() {
+  if (isThinking || moveHistory.length === 0) return;
+
+  // Отменяем ход ИИ и свой (если есть)
+  const steps = turn === 'w' ? 2 : 1;
+  for (let s = 0; s < steps && moveHistory.length > 0; s++) {
+    const prev = moveHistory.pop();
+    board = prev.board;
+    turn = prev.turn;
+    castlingRights = prev.castling;
+    enPassantTarget = prev.enPassant;
+    lastMove = prev.lastMove;
+    halfmoveClock = prev.halfmove;
+  }
+
+  gameOver = false;
+  gameOverReason = '';
+  selected = null;
+  possibleMoves = [];
+  hintMove = null;
+
+  renderBoard();
+  updateStatus();
+  if ($('hintCheck').checked) updateHint();
+}
+
+// =====================================================
+//  ОБРАБОТЧИКИ
+// =====================================================
+$('newGameBtn').addEventListener('click', newGame);
+$('undoBtn').addEventListener('click', undoMove);
+$('levelSelect').addEventListener('change', updateStatus);
+
+$('hintCheck').addEventListener('change', () => {
+  if ($('hintCheck').checked) {
+    updateHint();
+  } else {
+    hintMove = null;
+    renderBoard();
+  }
+});
+
+// =====================================================
+//  СТАРТ
+// =====================================================
+newGame();
+</script>
+</body>
+</html>

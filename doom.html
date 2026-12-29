@@ -2,19 +2,19 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DOOM — 10 уровней</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>DOOM — 10 уровней (мобильная версия)</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: 'Courier New', monospace;
-    background: #000;
-    min-height: 100vh;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    color: #e8e8f5;
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%;
     overflow: hidden;
+    background: #000;
+    font-family: 'Courier New', monospace;
+    color: #e8e8f5;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
   }
   .game-wrap {
     position: relative;
@@ -27,44 +27,46 @@
     width: 100%;
     height: 100%;
     background: #1a0a0a;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
     cursor: crosshair;
+    touch-action: none;
   }
   .hud {
     position: absolute;
     top: 0; left: 0; right: 0;
-    padding: 12px 16px;
+    padding: 8px 10px;
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
     pointer-events: none;
-    font-family: 'Courier New', monospace;
     text-shadow: 2px 2px 0 #000;
+    z-index: 10;
   }
-  .hud-left, .hud-right {
-    background: rgba(0,0,0,0.7);
+  .hud-box {
+    background: rgba(0,0,0,0.75);
     border: 1px solid #8b0000;
-    border-radius: 8px;
-    padding: 8px 12px;
-    font-size: 13px;
+    border-radius: 6px;
+    padding: 5px 9px;
+    font-size: 11px;
     font-weight: bold;
   }
-  .hud-left .label { color: #ff4444; font-size: 10px; letter-spacing: 1px; }
-  .hud-left .value { color: #fff; font-size: 18px; }
+  .hud-box .label { color: #ff4444; font-size: 9px; letter-spacing: 1px; }
+  .hud-box .value { color: #fff; font-size: 15px; }
   .hud-right { text-align: right; }
-  .hud-right .label { color: #ff4444; font-size: 10px; letter-spacing: 1px; }
-  .hud-right .value { color: #fff; font-size: 18px; }
 
   .hp-bar {
     position: absolute;
-    bottom: 16px;
-    left: 16px;
-    width: 220px;
-    height: 28px;
+    bottom: 12px;
+    left: 12px;
+    width: 180px;
+    height: 24px;
     background: rgba(0,0,0,0.8);
     border: 2px solid #8b0000;
-    border-radius: 6px;
+    border-radius: 5px;
     overflow: hidden;
     pointer-events: none;
+    z-index: 10;
   }
   .hp-fill {
     height: 100%;
@@ -75,26 +77,25 @@
     position: absolute;
     top: 50%; left: 50%;
     transform: translate(-50%, -50%);
-    font-family: 'Courier New', monospace;
     font-weight: bold;
-    font-size: 14px;
+    font-size: 12px;
     color: #fff;
     text-shadow: 1px 1px 0 #000;
   }
   .ammo {
     position: absolute;
-    bottom: 16px;
-    right: 16px;
-    font-family: 'Courier New', monospace;
+    bottom: 12px;
+    right: 12px;
     font-weight: bold;
-    font-size: 24px;
+    font-size: 20px;
     color: #fff;
     text-shadow: 2px 2px 0 #000;
     pointer-events: none;
-    background: rgba(0,0,0,0.7);
-    padding: 8px 16px;
-    border-radius: 8px;
+    background: rgba(0,0,0,0.75);
+    padding: 5px 12px;
+    border-radius: 6px;
     border: 1px solid #8b0000;
+    z-index: 10;
   }
   .ammo .cur { color: #ff4444; }
 
@@ -102,7 +103,7 @@
     position: absolute;
     top: 50%; left: 50%;
     transform: translate(-50%, -50%);
-    width: 24px; height: 24px;
+    width: 22px; height: 22px;
     pointer-events: none;
     z-index: 5;
   }
@@ -121,6 +122,79 @@
     transform: translateX(-50%);
   }
 
+  /* === Мобильное управление === */
+  .mobile-controls {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 20;
+    display: none;
+  }
+  .mobile-controls.active { display: block; }
+
+  .joystick {
+    position: absolute;
+    bottom: 60px;
+    left: 30px;
+    width: 130px;
+    height: 130px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,255,255,0.2);
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .joystick-knob {
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 56px; height: 56px;
+    margin-left: -28px; margin-top: -28px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.3);
+    border: 2px solid rgba(255,255,255,0.5);
+    transition: transform .05s;
+  }
+
+  .fire-btn {
+    position: absolute;
+    bottom: 70px;
+    right: 30px;
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,60,60,0.6), rgba(139,0,0,0.7));
+    border: 3px solid #ff4444;
+    color: #fff;
+    font-size: 30px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: auto;
+    touch-action: none;
+    box-shadow: 0 0 20px rgba(255,0,0,0.5);
+  }
+  .fire-btn:active { transform: scale(0.92); background: radial-gradient(circle, rgba(255,100,100,0.8), rgba(200,0,0,0.9)); }
+
+  .reload-btn {
+    position: absolute;
+    bottom: 170px;
+    right: 40px;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.6);
+    border: 2px solid #8b0000;
+    color: #ff4444;
+    font-size: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .reload-btn:active { transform: scale(0.92); }
+
   .overlay {
     position: absolute;
     inset: 0;
@@ -129,26 +203,26 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 16px;
+    gap: 14px;
     text-align: center;
     padding: 20px;
-    z-index: 10;
+    z-index: 30;
   }
   .overlay.hidden { display: none; }
   .overlay h1 {
-    font-size: 48px;
+    font-size: 44px;
     color: #ff0000;
     text-shadow: 4px 4px 0 #000, 0 0 30px rgba(255,0,0,0.8);
     letter-spacing: 4px;
     font-family: 'Courier New', monospace;
   }
   .overlay h2 {
-    font-size: 24px;
+    font-size: 22px;
     color: #fff;
     text-shadow: 2px 2px 0 #000;
   }
   .overlay p {
-    font-size: 14px;
+    font-size: 13px;
     color: #aaa;
     max-width: 500px;
     line-height: 1.6;
@@ -157,10 +231,11 @@
     background: rgba(139,0,0,0.2);
     border: 1px solid #8b0000;
     border-radius: 10px;
-    padding: 12px 20px;
-    font-size: 13px;
+    padding: 10px 18px;
+    font-size: 12px;
     color: #ff8888;
-    line-height: 1.8;
+    line-height: 1.7;
+    text-align: left;
   }
   .overlay .controls-info b { color: #ff4444; }
 
@@ -169,28 +244,27 @@
     border: none;
     border-radius: 10px;
     color: #fff;
-    padding: 14px 32px;
-    font-size: 16px;
+    padding: 12px 28px;
+    font-size: 15px;
     font-weight: bold;
     cursor: pointer;
     font-family: 'Courier New', monospace;
     text-transform: uppercase;
     letter-spacing: 2px;
-    box-shadow: 0 6px 0 #4a0000, 0 8px 20px rgba(255,0,0,0.4);
+    box-shadow: 0 5px 0 #4a0000, 0 8px 20px rgba(255,0,0,0.4);
     transition: transform .1s, box-shadow .1s;
   }
-  .btn-doom:hover { transform: translateY(2px); box-shadow: 0 4px 0 #4a0000, 0 6px 16px rgba(255,0,0,0.5); }
-  .btn-doom:active { transform: translateY(6px); box-shadow: 0 0 0 #4a0000; }
+  .btn-doom:active { transform: translateY(4px); box-shadow: 0 1px 0 #4a0000; }
 
   .back-link {
     position: absolute;
-    top: 12px; left: 12px;
+    top: 8px; left: 8px;
     color: #9a9ab8;
     text-decoration: none;
-    font-size: 13px;
-    z-index: 20;
-    background: rgba(0,0,0,0.6);
-    padding: 6px 12px;
+    font-size: 12px;
+    z-index: 40;
+    background: rgba(0,0,0,0.7);
+    padding: 5px 10px;
     border-radius: 8px;
     border: 1px solid rgba(255,255,255,0.15);
   }
@@ -201,21 +275,24 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    font-size: 48px;
+    font-size: 44px;
     font-weight: bold;
     color: #ff0000;
     text-shadow: 4px 4px 0 #000, 0 0 30px rgba(255,0,0,0.8);
-    z-index: 15;
+    z-index: 25;
     pointer-events: none;
     opacity: 0;
     transition: opacity .5s;
+    text-align: center;
   }
   .level-info.show { opacity: 1; }
 
-  @media (max-width: 600px) {
+  @media (max-width: 700px) {
     .overlay h1 { font-size: 28px; }
-    .overlay p { font-size: 12px; }
-    .hp-bar { width: 160px; }
+    .overlay p { font-size: 11px; }
+    .hp-bar { width: 140px; height: 20px; }
+    .ammo { font-size: 16px; }
+    .hud-box .value { font-size: 13px; }
   }
 </style>
 </head>
@@ -226,11 +303,11 @@
   <div class="crosshair"></div>
 
   <div class="hud">
-    <div class="hud-left">
+    <div class="hud-box">
       <div class="label">SCORE</div>
       <div class="value" id="scoreVal">0</div>
     </div>
-    <div class="hud-right">
+    <div class="hud-box hud-right">
       <div class="label">LEVEL</div>
       <div class="value" id="levelVal">1 / 10</div>
     </div>
@@ -247,15 +324,21 @@
 
   <div class="level-info" id="levelInfo">УРОВЕНЬ 1</div>
 
+  <!-- Мобильное управление -->
+  <div class="mobile-controls" id="mobileControls">
+    <div class="joystick" id="joystick">
+      <div class="joystick-knob" id="joystickKnob"></div>
+    </div>
+    <button class="fire-btn" id="fireBtn">🔥</button>
+    <button class="reload-btn" id="reloadBtn">↻</button>
+  </div>
+
   <div class="overlay" id="overlay">
     <h1>DOOM</h1>
     <h2>10 уровней</h2>
     <div class="controls-info">
-      <b>WASD</b> — движение<br>
-      <b>Мышь</b> — поворот<br>
-      <b>ЛКМ</b> — стрельба<br>
-      <b>R</b> — перезарядка<br>
-      <b>Shift</b> — бег
+      <b>ПК:</b> WASD — движение, Мышь — поворот, ЛКМ — огонь, R — перезарядка<br>
+      <b>Телефон:</b> Джойстик — движение, Свайп — поворот, 🔥 — огонь, ↻ — перезарядка
     </div>
     <p>Уничтожай демонов, проходи уровни, набирай очки!</p>
     <button class="btn-doom" id="startBtn">▶ Начать игру</button>
@@ -278,23 +361,191 @@
 
 <script>
 // =====================================================
-//  DOOM — RAYCASTING FPS С 10 УРОВНЯМИ
+//  DOOM — RAYCASTING FPS (мобильная версия + спрайты)
 // =====================================================
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
 const $ = id => document.getElementById(id);
 
 let W, H;
 function resize() {
   W = canvas.width = window.innerWidth;
   H = canvas.height = window.innerHeight;
+  ctx.imageSmoothingEnabled = false;
 }
 resize();
 window.addEventListener('resize', resize);
 
-// ---------- 10 уровней (карты) ----------
+// Определяем сенсорное устройство
+const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
+// =====================================================
+//  ПИКСЕЛЬНЫЕ СПРАЙТЫ (в стиле DOOM)
+// =====================================================
+// Каждый спрайт — массив строк. Символы:
+// 'R' = красный, 'D' = тёмно-красный, 'B' = чёрный, 'W' = белый,
+// 'G' = серый, 'Y' = жёлтый, 'O' = оранжевый, 'S' = кожа, '.' = прозрачный
+
+const SPRITES = {
+  // Имп (маленький демон)
+  imp: {
+    w: 16, h: 20,
+    palette: {
+      'R': '#c0392b', 'D': '#7b241c', 'B': '#1a1a1a', 'W': '#ffffff',
+      'Y': '#f1c40f', 'O': '#e67e22', 'S': '#d35400'
+    },
+    rows: [
+      '....BBBBBBBB....',
+      '...BDDDDDDDDB...',
+      '..BDDDDDDDDDDB..',
+      '..BDDYYYYYYDDB..',
+      '..BDDYBBBBYDDB..',
+      '..BDDYBRRBYDDB..',
+      '..BDDYYYYYYDDB..',
+      '..BDDDDDDDDDDB..',
+      '...BDDDDDDDDB...',
+      '....BBBBBBBB....',
+      '...BRRRRRRRRB...',
+      '..BRRRRRRRRRRB..',
+      '.BRRDRRRRRRDRRB.',
+      '.BRRDRRRRRRDRRB.',
+      '.BRRRRRRRRRRRRB.',
+      '..BRRRRRRRRRRB..',
+      '..BRRBRRRRBRRB..',
+      '..BRRBRRRRBRRB..',
+      '..BBB.BBBB.BBB..',
+      '..BBB......BBB..'
+    ]
+  },
+  // Демон (побольше)
+  demon: {
+    w: 20, h: 24,
+    palette: {
+      'R': '#a93226', 'D': '#641e16', 'B': '#1a1a1a', 'W': '#ffffff',
+      'Y': '#f1c40f', 'O': '#e67e22', 'S': '#922b21'
+    },
+    rows: [
+      '.....BBBBBBBBBB.....',
+      '....BDDDDDDDDDDB....',
+      '...BDDDDDDDDDDDDB...',
+      '...BDDDDDDDDDDDDB...',
+      '..BDDDYYYYYYYYDDDB..',
+      '..BDDYBBBBBBBBYDDB..',
+      '..BDDYBRRBBRRBYDDB..',
+      '..BDDYBBBBBBBBYDDB..',
+      '..BDDDYYYYYYYYDDDB..',
+      '..BDDDDDDDDDDDDDDB..',
+      '...BDDDDDDDDDDDDB...',
+      '....BBBBBBBBBBBB....',
+      '...BRRRRRRRRRRRRB...',
+      '..BRRRRRRRRRRRRRRB..',
+      '.BRRRDRRRRRRRRDRRRB.',
+      '.BRRRDRRRRRRRRDRRRB.',
+      '.BRRRRRRRRRRRRRRRRB.',
+      '..BRRRRRRRRRRRRRRB..',
+      '..BRRRBRRRRRRRBRRB..',
+      '..BRRRBRRRRRRRBRRB..',
+      '..BRRRBRRRRRRRBRRB..',
+      '..BBBB.BBBBBB.BBBB..',
+      '..BBBB........BBBB..',
+      '..BBBB........BBBB..'
+    ]
+  },
+  // Барон (большой босс)
+  baron: {
+    w: 24, h: 28,
+    palette: {
+      'R': '#8e44ad', 'D': '#5b2c6f', 'B': '#1a1a1a', 'W': '#ffffff',
+      'Y': '#f1c40f', 'O': '#e67e22', 'S': '#6c3483'
+    },
+    rows: [
+      '......BBBBBBBBBBBB......',
+      '.....BDDDDDDDDDDDDB.....',
+      '....BDDDDDDDDDDDDDDB....',
+      '....BDDDDDDDDDDDDDDB....',
+      '...BDDDDYYYYYYYYDDDDB...',
+      '...BDDDYBBBBBBBBYDDDB...',
+      '...BDDDYBRRBBRRBYDDDB...',
+      '...BDDDYBBBBBBBBYDDDB...',
+      '...BDDDDYYYYYYYYDDDDB...',
+      '...BDDDDDDDDDDDDDDDDB...',
+      '....BDDDDDDDDDDDDDDB....',
+      '.....BBBBBBBBBBBBBB.....',
+      '....BRRRRRRRRRRRRRRB....',
+      '...BRRRRRRRRRRRRRRRRB...',
+      '..BRRRDRRRRRRRRRRDRRRB..',
+      '..BRRRDRRRRRRRRRRDRRRB..',
+      '..BRRRDRRRRRRRRRRDRRRB..',
+      '..BRRRRRRRRRRRRRRRRRRB..',
+      '...BRRRRRRRRRRRRRRRRB...',
+      '...BRRRBRRRRRRRRRBRRB...',
+      '...BRRRBRRRRRRRRRBRRB...',
+      '...BRRRBRRRRRRRRRBRRB...',
+      '...BRRRBRRRRRRRRRBRRB...',
+      '...BBBB.BBBBBBBB.BBBB...',
+      '...BBBB..........BBBB...',
+      '...BBBB..........BBBB...',
+      '...BBBB..........BBBB...',
+      '...BBBB..........BBBB...'
+    ]
+  },
+  // Дробовик (оружие от первого лица)
+  shotgun: {
+    w: 32, h: 40,
+    palette: {
+      'G': '#4a4a4a', 'D': '#2a2a2a', 'B': '#1a1a1a', 'W': '#ffffff',
+      'S': '#8b5a2b', 'Y': '#f1c40f', 'O': '#e67e22'
+    },
+    rows: [
+      '..........DDDDDDDDDDDD..........',
+      '..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........',
+      '..........DGGGGGGGGGGD..........',
+      '.........DDGGGGGGGGGGDD.........',
+      '.........DSSSSSSSSSSSSD.........',
+      '.........DSSSSSSSSSSSSD.........',
+      '.........DSSSSSSSSSSSSD.........',
+      '.........DSSSSSSSSSSSSD.........',
+      '.........DSSSSSSSSSSSSD.........',
+      '........DSSSSSSSSSSSSSSD........',
+      '........DSSSSSSSSSSSSSSD........',
+      '........DSSSSSSSSSSSSSSD........',
+      '........DSSSSSSSSSSSSSSD........',
+      '.......DSSSSSSSSSSSSSSSSD.......',
+      '.......DSSSSSSSSSSSSSSSSD.......',
+      '.......DSSSSSSSSSSSSSSSSD.......',
+      '.......DSSSSSSSSSSSSSSSSD.......',
+      '......DSSSSSSSSSSSSSSSSSSD......',
+      '......DSSSSSSSSSSSSSSSSSSD......',
+      '......DSSSSSSSSSSSSSSSSSSD......',
+      '......DSSSSSSSSSSSSSSSSSSD......',
+      '......DSSSSSSSSSSSSSSSSSSD......',
+      '......DSSSSSSSSSSSSSSSSSSD......',
+      '......DSSSSSSSSSSSSSSSSSSD......',
+      '......DSSSSSSSSSSSSSSSSSSD......'
+    ]
+  }
+};
+
+// =====================================================
+//  10 УРОВНЕЙ
+// =====================================================
 const LEVELS = [
-  // Уровень 1 — простой
   [
     [1,1,1,1,1,1,1,1,1,1,1,1],
     [1,0,0,0,0,0,0,0,0,0,0,1],
@@ -309,7 +560,6 @@ const LEVELS = [
     [1,0,0,0,0,0,0,0,0,0,0,1],
     [1,1,1,1,1,1,1,1,1,1,1,1]
   ],
-  // Уровень 2
   [
     [1,1,1,1,1,1,1,1,1,1,1,1],
     [1,0,0,0,0,0,1,0,0,0,0,1],
@@ -324,7 +574,6 @@ const LEVELS = [
     [1,0,0,0,0,0,0,0,0,0,0,1],
     [1,1,1,1,1,1,1,1,1,1,1,1]
   ],
-  // Уровень 3
   [
     [1,1,1,1,1,1,1,1,1,1,1,1],
     [1,0,0,0,1,0,0,0,0,0,0,1],
@@ -339,7 +588,6 @@ const LEVELS = [
     [1,0,0,0,0,0,0,0,0,0,0,1],
     [1,1,1,1,1,1,1,1,1,1,1,1]
   ],
-  // Уровень 4
   [
     [1,1,1,1,1,1,1,1,1,1,1,1],
     [1,0,1,0,0,0,0,0,0,1,0,1],
@@ -354,7 +602,6 @@ const LEVELS = [
     [1,0,0,0,0,0,0,0,0,0,0,1],
     [1,1,1,1,1,1,1,1,1,1,1,1]
   ],
-  // Уровень 5
   [
     [1,1,1,1,1,1,1,1,1,1,1,1],
     [1,0,0,0,0,1,0,0,0,0,0,1],
@@ -369,7 +616,6 @@ const LEVELS = [
     [1,0,0,0,0,0,0,0,0,0,0,1],
     [1,1,1,1,1,1,1,1,1,1,1,1]
   ],
-  // Уровень 6
   [
     [1,1,1,1,1,1,1,1,1,1,1,1],
     [1,0,1,0,1,0,1,0,1,0,0,1],
@@ -384,7 +630,6 @@ const LEVELS = [
     [1,0,0,0,0,0,0,0,0,0,0,1],
     [1,1,1,1,1,1,1,1,1,1,1,1]
   ],
-  // Уровень 7
   [
     [1,1,1,1,1,1,1,1,1,1,1,1],
     [1,0,0,0,0,0,0,0,0,0,0,1],
@@ -399,7 +644,6 @@ const LEVELS = [
     [1,0,0,0,0,0,0,0,0,0,0,1],
     [1,1,1,1,1,1,1,1,1,1,1,1]
   ],
-  // Уровень 8
   [
     [1,1,1,1,1,1,1,1,1,1,1,1],
     [1,0,0,0,0,0,0,0,0,0,0,1],
@@ -414,7 +658,6 @@ const LEVELS = [
     [1,0,0,0,0,0,0,0,0,0,0,1],
     [1,1,1,1,1,1,1,1,1,1,1,1]
   ],
-  // Уровень 9
   [
     [1,1,1,1,1,1,1,1,1,1,1,1],
     [1,0,1,0,1,0,1,0,1,0,0,1],
@@ -429,7 +672,6 @@ const LEVELS = [
     [1,0,0,0,0,0,0,0,0,0,0,1],
     [1,1,1,1,1,1,1,1,1,1,1,1]
   ],
-  // Уровень 10 — финальный
   [
     [1,1,1,1,1,1,1,1,1,1,1,1],
     [1,0,0,0,1,0,0,0,0,0,0,1],
@@ -446,14 +688,19 @@ const LEVELS = [
   ]
 ];
 
-// ---------- Состояние ----------
+// =====================================================
+//  СОСТОЯНИЕ
+// =====================================================
 let map, MAP_W, MAP_H;
 let player, enemies, bullets, particles, keys, mouse;
 let score, level, hp, ammo, reloading, reloadTimer;
-let gameRunning, gameOver, wave, spawnTimer, shake, pitch;
-let levelTransition;
+let gameRunning, gameOver, shake, pitch;
+let joystickActive, joystickDX, joystickDY;
+let touchLookActive, touchLookLastX;
 
-// ---------- Инициализация ----------
+// =====================================================
+//  ИНИЦИАЛИЗАЦИЯ
+// =====================================================
 function initGame() {
   level = 0;
   score = 0;
@@ -486,15 +733,15 @@ function loadLevel(idx) {
   ammo = 30;
   reloading = false;
   reloadTimer = 0;
-  spawnTimer = 60;
   shake = 0;
   pitch = 0;
+  joystickActive = false;
+  joystickDX = 0;
+  joystickDY = 0;
+  touchLookActive = false;
 
-  // Спавним врагов на уровне
   const enemyCount = 3 + idx * 2;
-  for (let i = 0; i < enemyCount; i++) {
-    spawnEnemy();
-  }
+  for (let i = 0; i < enemyCount; i++) spawnEnemy();
 
   updateHUD();
   showLevelInfo();
@@ -507,7 +754,6 @@ function showLevelInfo() {
   setTimeout(() => el.classList.remove('show'), 1500);
 }
 
-// ---------- HUD ----------
 function updateHUD() {
   $('scoreVal').textContent = score;
   $('levelVal').textContent = (level + 1) + ' / 10';
@@ -520,7 +766,9 @@ function updateHUD() {
   else $('hpFill').style.background = 'linear-gradient(90deg, #e74c3c, #8b0000)';
 }
 
-// ---------- Коллизии ----------
+// =====================================================
+//  КОЛЛИЗИИ
+// =====================================================
 function canMoveTo(x, y, r) {
   const check = (cx, cy) => {
     const mx = Math.floor(cx), my = Math.floor(cy);
@@ -538,7 +786,9 @@ function movePlayer(dx, dy) {
   if (canMoveTo(player.x, newY, player.radius)) player.y = newY;
 }
 
-// ---------- Спавн врагов ----------
+// =====================================================
+//  СПАВН ВРАГОВ (разные типы)
+// =====================================================
 function spawnEnemy() {
   for (let tries = 0; tries < 100; tries++) {
     const x = 1 + Math.random() * (MAP_W - 2);
@@ -547,20 +797,29 @@ function spawnEnemy() {
     if (map[my][mx] !== 0) continue;
     const dist = Math.hypot(x - player.x, y - player.y);
     if (dist < 3) continue;
+
+    // Тип врага зависит от уровня
+    let type = 'imp';
+    let hpBonus = 0;
+    if (level >= 5 && Math.random() < 0.4) { type = 'demon'; hpBonus = 20; }
+    if (level >= 8 && Math.random() < 0.2) { type = 'baron'; hpBonus = 60; }
+
     enemies.push({
       x, y,
-      hp: 30 + level * 10,
-      maxHp: 30 + level * 10,
+      hp: 30 + level * 10 + hpBonus,
+      maxHp: 30 + level * 10 + hpBonus,
       speed: 0.012 + Math.random() * 0.008 + level * 0.002,
       shootCooldown: 120 + Math.random() * 120,
       shootTimer: 120 + Math.random() * 120,
-      color: '#d94a4a'
+      type
     });
     return;
   }
 }
 
-// ---------- Выстрел игрока ----------
+// =====================================================
+//  ВЫСТРЕЛ
+// =====================================================
 function playerShoot() {
   if (reloading || ammo <= 0 || !gameRunning) return;
   ammo--;
@@ -579,7 +838,7 @@ function playerShoot() {
     const proj = ex * dx + ey * dy;
     if (proj < 0) continue;
     const perp = Math.abs(ex * dy - ey * dx);
-    if (perp < 0.35 && proj < closestDist) {
+    if (perp < 0.4 && proj < closestDist) {
       closestDist = proj;
       closestEnemy = e;
     }
@@ -636,18 +895,28 @@ function finishReload() {
   updateHUD();
 }
 
-// ---------- Обновление ----------
+// =====================================================
+//  ОБНОВЛЕНИЕ
+// =====================================================
 function update() {
   if (!gameRunning || gameOver) return;
 
+  // Движение (клавиатура + джойстик)
   const run = keys['Shift'] ? player.runSpeed : player.speed;
   let dx = 0, dy = 0;
   const cos = Math.cos(player.angle);
   const sin = Math.sin(player.angle);
+
   if (keys['w'] || keys['W'] || keys['ц'] || keys['Ц']) { dx += cos * run; dy += sin * run; }
   if (keys['s'] || keys['S'] || keys['ы'] || keys['Ы']) { dx -= cos * run; dy -= sin * run; }
   if (keys['a'] || keys['A'] || keys['ф'] || keys['Ф']) { dx += sin * run; dy -= cos * run; }
   if (keys['d'] || keys['D'] || keys['в'] || keys['В']) { dx -= sin * run; dy += cos * run; }
+
+  // Джойстик
+  if (joystickActive) {
+    dx += cos * joystickDY * run * 2 + sin * joystickDX * run * 2;
+    dy += sin * joystickDY * run * 2 - cos * joystickDX * run * 2;
+  }
 
   if (dx !== 0 || dy !== 0) {
     movePlayer(dx, dy);
@@ -699,7 +968,7 @@ function update() {
     }
   }
 
-  // Если все враги убиты — следующий уровень
+  // Переход на следующий уровень
   if (enemies.length === 0) {
     if (level < LEVELS.length - 1) {
       score += 50;
@@ -708,7 +977,6 @@ function update() {
       gameRunning = true;
       return;
     } else {
-      // Победа!
       winGame();
       return;
     }
@@ -726,13 +994,16 @@ function update() {
   pitch *= 0.9;
 }
 
-// ---------- Raycasting ----------
+// =====================================================
+//  RAYCASTING
+// =====================================================
 function castRay(angle) {
   const step = 0.01;
   let x = player.x, y = player.y;
   let dist = 0;
   let hit = false;
   let side = 0;
+  let cellX = 0, cellY = 0;
 
   const dx = Math.cos(angle) * step;
   const dy = Math.sin(angle) * step;
@@ -744,6 +1015,7 @@ function castRay(angle) {
     if (mx < 0 || my < 0 || mx >= MAP_W || my >= MAP_H) break;
     if (map[my][mx] === 1) {
       hit = true;
+      cellX = mx; cellY = my;
       const prevX = Math.floor(x - dx);
       const prevY = Math.floor(y - dy);
       if (prevX !== mx) side = 0; else side = 1;
@@ -751,10 +1023,38 @@ function castRay(angle) {
     }
   }
   const corrDist = dist * Math.cos(angle - player.angle);
-  return { dist: hit ? corrDist : 20, hit, side, x, y };
+  return { dist: hit ? corrDist : 20, hit, side, x, y, cellX, cellY };
 }
 
-// ---------- Отрисовка ----------
+// =====================================================
+//  ОТРИСОВКА СПРАЙТОВ (пиксельные)
+// =====================================================
+function drawPixelSprite(sprite, cx, cy, size) {
+  const { w, h, palette, rows } = sprite;
+  const pixelW = size / w;
+  const pixelH = size / h;
+  const startX = cx - size / 2;
+  const startY = cy - size / 2;
+
+  for (let row = 0; row < h; row++) {
+    const rowStr = rows[row];
+    for (let col = 0; col < w; col++) {
+      const ch = rowStr[col];
+      if (ch === '.' || !palette[ch]) continue;
+      ctx.fillStyle = palette[ch];
+      ctx.fillRect(
+        startX + col * pixelW,
+        startY + row * pixelH,
+        pixelW + 0.5,
+        pixelH + 0.5
+      );
+    }
+  }
+}
+
+// =====================================================
+//  ОТРИСОВКА
+// =====================================================
 function render() {
   ctx.save();
 
@@ -766,8 +1066,8 @@ function render() {
 
   // Небо (адское)
   const skyGrad = ctx.createLinearGradient(0, 0, 0, horizon);
-  skyGrad.addColorStop(0, '#2a0a0a');
-  skyGrad.addColorStop(1, '#5a1a1a');
+  skyGrad.addColorStop(0, '#1a0505');
+  skyGrad.addColorStop(1, '#4a1515');
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, W, horizon);
 
@@ -779,10 +1079,10 @@ function render() {
   ctx.fillRect(0, horizon, W, H - horizon);
 
   const FOV = Math.PI / 3;
-  const numRays = Math.min(W, 400);
+  const numRays = Math.min(W, 320);
   const colW = W / numRays;
 
-  // Стены
+  // Стены (пиксельная текстура)
   for (let i = 0; i < numRays; i++) {
     const screenX = i * colW;
     const rayAngle = player.angle - FOV / 2 + (i / numRays) * FOV;
@@ -793,29 +1093,30 @@ function render() {
       const wallTop = horizon - wallHeight / 2;
       const shade = Math.max(0.2, 1 - ray.dist / 15);
       const sideShade = ray.side === 1 ? 0.7 : 1;
-      const r = Math.floor(140 * shade * sideShade);
-      const g = Math.floor(50 * shade * sideShade);
-      const b = Math.floor(50 * shade * sideShade);
+
+      // Пиксельная текстура (кирпич)
+      const baseR = 120, baseG = 40, baseB = 40;
+      const brickRow = Math.floor((i % 16) / 8);
+      const brickShade = brickRow === 0 ? 0.9 : 1;
+
+      const r = Math.floor(baseR * shade * sideShade * brickShade);
+      const g = Math.floor(baseG * shade * sideShade * brickShade);
+      const b = Math.floor(baseB * shade * sideShade * brickShade);
+
       ctx.fillStyle = `rgb(${r},${g},${b})`;
       ctx.fillRect(screenX, wallTop, colW + 1, wallHeight);
+
+      // Горизонтальные линии кирпича
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      const brickH = wallHeight / 8;
+      for (let br = 0; br < 8; br++) {
+        ctx.fillRect(screenX, wallTop + br * brickH, colW + 1, 1);
+      }
     }
   }
 
   drawEnemies();
-
-  for (const p of particles) {
-    const angle = Math.atan2(p.y - player.y, p.x - player.x);
-    const relAngle = angle - player.angle;
-    if (Math.abs(relAngle) > FOV / 2) continue;
-    const dist = Math.hypot(p.x - player.x, p.y - player.y);
-    const screenX = W / 2 + Math.tan(relAngle) * (W / 2) / Math.tan(FOV / 2);
-    const size = Math.max(2, (10 / dist) * 10);
-    ctx.globalAlpha = Math.min(1, p.life / 15);
-    ctx.fillStyle = p.color;
-    ctx.fillRect(screenX - size / 2, horizon - size / 2, size, size);
-  }
-  ctx.globalAlpha = 1;
-
+  drawParticles();
   drawWeapon();
 
   if (reloading) {
@@ -832,106 +1133,86 @@ function render() {
 
 function drawEnemies() {
   const FOV = Math.PI / 3;
-  for (const e of enemies) {
+  const sorted = enemies.slice().sort((a, b) => {
+    const da = Math.hypot(a.x - player.x, a.y - player.y);
+    const db = Math.hypot(b.x - player.x, b.y - player.y);
+    return db - da;
+  });
+
+  for (const e of sorted) {
     const angle = Math.atan2(e.y - player.y, e.x - player.x);
     const relAngle = angle - player.angle;
-    if (Math.abs(relAngle) > FOV / 2) continue;
+    if (Math.abs(relAngle) > FOV / 2 + 0.1) continue;
 
     const dist = Math.hypot(e.x - player.x, e.y - player.y);
     const screenX = W / 2 + Math.tan(relAngle) * (W / 2) / Math.tan(FOV / 2);
-    const size = Math.max(10, (H / dist) * 0.6);
     const horizon = H / 2 + pitch;
-    const top = horizon - size / 2;
+
+    const sprite = SPRITES[e.type];
+    const size = Math.max(20, (H / dist) * 0.7);
 
     // Тень
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
     ctx.beginPath();
-    ctx.ellipse(screenX, horizon + size / 2, size * 0.4, size * 0.1, 0, 0, Math.PI * 2);
+    ctx.ellipse(screenX, horizon + size / 2, size * 0.35, size * 0.08, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Тело демона
-    ctx.fillStyle = '#8b0000';
-    ctx.beginPath();
-    ctx.ellipse(screenX, horizon, size * 0.4, size * 0.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#4a0000';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Голова
-    ctx.fillStyle = '#2a0000';
-    ctx.beginPath();
-    ctx.arc(screenX, top + size * 0.2, size * 0.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Рога
-    ctx.fillStyle = '#4a0000';
-    ctx.beginPath();
-    ctx.moveTo(screenX - size * 0.2, top + size * 0.1);
-    ctx.lineTo(screenX - size * 0.3, top - size * 0.1);
-    ctx.lineTo(screenX - size * 0.1, top + size * 0.15);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(screenX + size * 0.2, top + size * 0.1);
-    ctx.lineTo(screenX + size * 0.3, top - size * 0.1);
-    ctx.lineTo(screenX + size * 0.1, top + size * 0.15);
-    ctx.fill();
-
-    // Глаза (красные)
-    ctx.fillStyle = '#ff0000';
-    ctx.beginPath();
-    ctx.arc(screenX - size * 0.07, top + size * 0.2, size * 0.04, 0, Math.PI * 2);
-    ctx.arc(screenX + size * 0.07, top + size * 0.2, size * 0.04, 0, Math.PI * 2);
-    ctx.fill();
+    // Спрайт
+    drawPixelSprite(sprite, screenX, horizon, size);
 
     // HP-бар
     const hpPct = e.hp / e.maxHp;
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(screenX - size * 0.3, top - 12, size * 0.6, 5);
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(screenX - size * 0.3, horizon - size / 2 - 12, size * 0.6, 5);
     ctx.fillStyle = hpPct > 0.5 ? '#2ecc71' : hpPct > 0.25 ? '#f39c12' : '#e74c3c';
-    ctx.fillRect(screenX - size * 0.3, top - 12, size * 0.6 * hpPct, 5);
+    ctx.fillRect(screenX - size * 0.3, horizon - size / 2 - 12, size * 0.6 * hpPct, 5);
   }
+}
+
+function drawParticles() {
+  const FOV = Math.PI / 3;
+  for (const p of particles) {
+    const angle = Math.atan2(p.y - player.y, p.x - player.x);
+    const relAngle = angle - player.angle;
+    if (Math.abs(relAngle) > FOV / 2) continue;
+    const dist = Math.hypot(p.x - player.x, p.y - player.y);
+    const screenX = W / 2 + Math.tan(relAngle) * (W / 2) / Math.tan(FOV / 2);
+    const size = Math.max(2, (10 / dist) * 10);
+    ctx.globalAlpha = Math.min(1, p.life / 15);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(screenX - size / 2, H / 2 - size / 2, size, size);
+  }
+  ctx.globalAlpha = 1;
 }
 
 function drawWeapon() {
   const bobX = Math.sin(player.bob) * 3;
   const bobY = Math.abs(Math.cos(player.bob)) * 3;
 
-  ctx.save();
-  ctx.translate(W / 2 + 80 + bobX, H - 100 + bobY);
-  ctx.rotate(-0.1);
+  const size = Math.min(W, H) * 0.45;
+  const cx = W / 2 + 60 + bobX;
+  const cy = H - size / 2 + 40 + bobY;
 
   // Тень
-  ctx.fillStyle = 'rgba(0,0,0,0.5)';
-  ctx.fillRect(10, 10, 80, 140);
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.fillRect(cx - size / 2 + 10, cy - size / 2 + 10, size, size);
 
-  // Корпус (дробовик)
-  const grad = ctx.createLinearGradient(0, 0, 80, 0);
-  grad.addColorStop(0, '#4a2a1a');
-  grad.addColorStop(1, '#2a1a0a');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 60, 160);
-
-  // Ствол (двойной)
-  ctx.fillStyle = '#3a3a3a';
-  ctx.fillRect(15, -80, 15, 80);
-  ctx.fillRect(35, -80, 15, 80);
-
-  // Приклад
-  ctx.fillStyle = '#2a1a0a';
-  ctx.fillRect(0, 100, 20, 60);
-
-  ctx.restore();
+  // Спрайт дробовика
+  drawPixelSprite(SPRITES.shotgun, cx, cy, size);
 }
 
-// ---------- Игровой цикл ----------
+// =====================================================
+//  ИГРОВОЙ ЦИКЛ
+// =====================================================
 function gameLoop() {
   update();
   render();
   requestAnimationFrame(gameLoop);
 }
 
-// ---------- Управление ----------
+// =====================================================
+//  УПРАВЛЕНИЕ: КЛАВИАТУРА + МЫШЬ
+// =====================================================
 document.addEventListener('keydown', e => {
   keys[e.key] = true;
   if (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К') startReload();
@@ -956,14 +1237,122 @@ document.addEventListener('mousemove', e => {
   }
 });
 
-// ---------- Старт / конец ----------
+// =====================================================
+//  УПРАВЛЕНИЕ: МОБИЛЬНОЕ (джойстик + свайп)
+// =====================================================
+const joystick = $('joystick');
+const joystickKnob = $('joystickKnob');
+let joystickTouchId = null;
+let joystickCenter = { x: 0, y: 0 };
+
+function initJoystick() {
+  const rect = joystick.getBoundingClientRect();
+  joystickCenter.x = rect.left + rect.width / 2;
+  joystickCenter.y = rect.top + rect.height / 2;
+}
+
+joystick.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const touch = e.changedTouches[0];
+  joystickTouchId = touch.identifier;
+  joystickActive = true;
+  initJoystick();
+}, { passive: false });
+
+joystick.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (const touch of e.changedTouches) {
+    if (touch.identifier === joystickTouchId) {
+      const dx = touch.clientX - joystickCenter.x;
+      const dy = touch.clientY - joystickCenter.y;
+      const maxDist = 50;
+      const dist = Math.hypot(dx, dy);
+      const clampedDist = Math.min(dist, maxDist);
+      const nx = dist > 0 ? dx / dist : 0;
+      const ny = dist > 0 ? dy / dist : 0;
+
+      joystickDX = nx * (clampedDist / maxDist);
+      joystickDY = ny * (clampedDist / maxDist);
+
+      // Визуал
+      joystickKnob.style.transform = `translate(${joystickDX * 40}px, ${joystickDY * 40}px)`;
+    }
+  }
+}, { passive: false });
+
+joystick.addEventListener('touchend', e => {
+  e.preventDefault();
+  for (const touch of e.changedTouches) {
+    if (touch.identifier === joystickTouchId) {
+      joystickTouchId = null;
+      joystickActive = false;
+      joystickDX = 0;
+      joystickDY = 0;
+      joystickKnob.style.transform = 'translate(0, 0)';
+    }
+  }
+}, { passive: false });
+
+// Свайп для поворота (по всему экрану, кроме джойстика/кнопок)
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  for (const touch of e.changedTouches) {
+    // Не реагируем на касания в области джойстика/кнопок
+    if (touch.target.closest('.joystick') || touch.target.closest('.fire-btn') || touch.target.closest('.reload-btn')) continue;
+    touchLookActive = true;
+    touchLookLastX = touch.clientX;
+  }
+}, { passive: false });
+
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (const touch of e.changedTouches) {
+    if (touchLookActive) {
+      const dx = touch.clientX - touchLookLastX;
+      player.angle += dx * 0.005;
+      touchLookLastX = touch.clientX;
+    }
+  }
+}, { passive: false });
+
+canvas.addEventListener('touchend', e => {
+  e.preventDefault();
+  touchLookActive = false;
+}, { passive: false });
+
+// Кнопка огня
+let fireHold = false;
+$('fireBtn').addEventListener('touchstart', e => {
+  e.preventDefault();
+  fireHold = true;
+  mouse.down = true;
+}, { passive: false });
+$('fireBtn').addEventListener('touchend', e => {
+  e.preventDefault();
+  fireHold = false;
+  mouse.down = false;
+}, { passive: false });
+
+// Кнопка перезарядки
+$('reloadBtn').addEventListener('touchstart', e => {
+  e.preventDefault();
+  startReload();
+}, { passive: false });
+
+// =====================================================
+//  СТАРТ / КОНЕЦ
+// =====================================================
 function startGame() {
   initGame();
   gameRunning = true;
   $('overlay').classList.add('hidden');
   $('gameOverOverlay').classList.add('hidden');
   $('winOverlay').classList.add('hidden');
-  canvas.requestPointerLock?.();
+  if (isTouch) {
+    $('mobileControls').classList.add('active');
+  } else {
+    canvas.requestPointerLock?.();
+  }
 }
 
 function endGame() {
@@ -973,6 +1362,7 @@ function endGame() {
   $('finalScore').textContent = 'Счёт: ' + score;
   $('finalLevel').textContent = 'Уровень: ' + (level + 1);
   $('gameOverOverlay').classList.remove('hidden');
+  $('mobileControls').classList.remove('active');
 }
 
 function winGame() {
@@ -981,11 +1371,17 @@ function winGame() {
   document.exitPointerLock?.();
   $('winScore').textContent = 'Счёт: ' + score;
   $('winOverlay').classList.remove('hidden');
+  $('mobileControls').classList.remove('active');
 }
 
 $('startBtn').addEventListener('click', startGame);
 $('restartBtn').addEventListener('click', startGame);
 $('winRestartBtn').addEventListener('click', startGame);
+
+// Показываем мобильное управление на сенсорных устройствах сразу
+if (isTouch) {
+  $('mobileControls').classList.add('active');
+}
 
 initGame();
 gameLoop();

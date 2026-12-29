@@ -1,1 +1,859 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎄 Новогодние поздравления</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #0a1a2f, #1a2a4a, #0f1a2e);
+    background-attachment: fixed;
+    min-height: 100vh;
+    color: #e8e8f5;
+    padding: 24px 16px;
+  }
+  .app { max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .topbar { display: flex; align-items: center; gap: 14px; }
+  .back { color: #9a9ab8; text-decoration: none; font-size: 14px; }
+  .back:hover { color: #ffd166; }
+  .topbar h1 { font-size: 22px; font-weight: 700; }
+  .topbar p { font-size: 13px; color: #9a9ab8; }
 
+  .panel {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    padding: 20px;
+    backdrop-filter: blur(16px);
+  }
+  .panel h2 { font-size: 17px; margin-bottom: 14px; color: #fff; }
+
+  .btn {
+    border: none; border-radius: 12px; padding: 12px 20px;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    font-family: inherit; transition: transform .15s, box-shadow .2s;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn.primary {
+    background: linear-gradient(135deg, #e63946, #ff6b6b);
+    color: #fff; box-shadow: 0 8px 20px rgba(230,57,70,0.4);
+  }
+  .btn.gold {
+    background: linear-gradient(135deg, #ffd166, #ffb347);
+    color: #1a1a2e; box-shadow: 0 8px 20px rgba(255,209,102,0.4);
+  }
+  .btn.ghost {
+    background: rgba(255,255,255,0.08); color: #e8e8f5;
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .btn.tiny {
+    background: rgba(255,255,255,0.1); color: #e8e8f5;
+    padding: 6px 12px; font-size: 13px; border-radius: 10px;
+  }
+
+  .row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+
+  input[type=text] {
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 12px 14px;
+    color: #e8e8f5; font-size: 15px; font-family: inherit;
+    outline: none;
+  }
+  input[type=text]:focus { border-color: #ffd166; }
+  input[type=text]::placeholder { color: #6a6a8a; }
+
+  textarea {
+    width: 100%;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 12px 14px;
+    color: #e8e8f5; font-size: 15px; font-family: inherit;
+    resize: vertical; outline: none;
+  }
+  textarea:focus { border-color: #ffd166; }
+
+  .status { font-size: 13px; color: #9a9ab8; margin-top: 10px; }
+  .status.ok { color: #6bcb77; }
+  .status.err { color: #ff6b6b; }
+
+  .variants-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .variant-card {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color .2s;
+  }
+  .variant-card:hover { border-color: #ffd166; }
+  .variant-card .variant-num {
+    font-size: 11px;
+    color: #9a9ab8;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .variant-card textarea {
+    min-height: 100px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .variant-card .variant-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .art-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+    max-height: 400px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .art-grid::-webkit-scrollbar { width: 6px; }
+  .art-grid::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+
+  .art-thumb {
+    aspect-ratio: 1 / 1;
+    border-radius: 10px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    overflow: hidden;
+    transition: transform .15s, border-color .15s;
+    background: #1a2a4a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .art-thumb:hover { transform: scale(1.05); }
+  .art-thumb.selected { border-color: #ffd166; box-shadow: 0 0 12px rgba(255,209,102,0.6); }
+  .art-thumb canvas { width: 100%; height: 100%; display: block; }
+
+  .preview-canvas-wrap {
+    display: flex;
+    justify-content: center;
+    margin-top: 14px;
+  }
+  .preview-canvas-wrap canvas {
+    border-radius: 16px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    max-width: 100%;
+    height: auto;
+  }
+
+  .saved-list { margin-top: 12px; }
+  .saved-item {
+    background: rgba(255,209,102,0.1);
+    border-left: 3px solid #ffd166;
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-top: 8px;
+    font-size: 13px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .saved-item .saved-text { flex: 1; min-width: 200px; }
+  .saved-item .saved-time { font-size: 11px; color: #9a9ab8; }
+
+  .empty { color: #6a6a8a; font-style: italic; font-size: 13px; padding: 8px 0; }
+
+  @media (max-width: 520px) {
+    .row { flex-direction: column; align-items: stretch; }
+    .btn { width: 100%; }
+    input[type=text] { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <a href="index.html" class="back">← На главную</a>
+    <div>
+      <h1>🎄 Новогодние поздравления</h1>
+      <p>20 вариантов • 100+ картинок • сохранение</p>
+    </div>
+  </div>
+
+  <!-- Шаг 1: Имя -->
+  <section class="panel">
+    <h2>👤 Шаг 1. Кому поздравление?</h2>
+    <div class="row">
+      <input type="text" id="nameInput" placeholder="Введи имя (например: Анна, мама, коллеги)" style="flex:1" maxlength="40">
+      <button id="generateBtn" class="btn primary">✨ Сгенерировать 20 вариантов</button>
+    </div>
+    <div class="status" id="genStatus">Введи имя и нажми «Сгенерировать»</div>
+  </section>
+
+  <!-- Шаг 2: Варианты -->
+  <section class="panel">
+    <h2>📝 Шаг 2. Варианты поздравлений (можно редактировать)</h2>
+    <div id="variantsGrid" class="variants-grid">
+      <div class="empty">Пока пусто. Сгенерируй варианты выше.</div>
+    </div>
+  </section>
+
+  <!-- Шаг 3: Картинки -->
+  <section class="panel">
+    <h2>🎨 Шаг 3. Выбери оформление (100+ картинок)</h2>
+    <div class="row">
+      <button id="shuffleArtBtn" class="btn ghost">🎲 Перемешать</button>
+      <span class="status" id="artStatus" style="margin-top:0">Кликни по картинке — она станет фоном</span>
+    </div>
+    <div id="artGrid" class="art-grid"></div>
+  </section>
+
+  <!-- Шаг 4: Превью и сохранение -->
+  <section class="panel">
+    <h2>🖼 Шаг 4. Превью и сохранение</h2>
+    <div class="preview-canvas-wrap">
+      <canvas id="previewCanvas" width="600" height="800"></canvas>
+    </div>
+    <div class="row">
+      <button id="downloadPngBtn" class="btn gold">⬇️ Скачать PNG</button>
+      <button id="saveBtn" class="btn primary">💾 Сохранить поздравление</button>
+    </div>
+    <div class="status" id="previewStatus">Выбери вариант и картинку — превью обновится</div>
+
+    <div class="saved-list" id="savedList"></div>
+  </section>
+
+</div>
+
+<script>
+// =====================================================
+//  УТИЛИТЫ
+// =====================================================
+const $ = id => document.getElementById(id);
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;',
+    '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function loadJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch { return fallback; }
+}
+
+function saveJSON(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); }
+  catch (e) { console.warn('localStorage error', e); }
+}
+
+// =====================================================
+//  ГЕНЕРАТОР ПОЗДРАВЛЕНИЙ (20 вариантов)
+// =====================================================
+// Шаблоны с плейсхолдером {name}. Каждый шаблон уникален.
+const GREETING_TEMPLATES = [
+  // 1
+  `Дорогой(ая) {name}! 🎄\n\nС Новым годом! Пусть этот год принесёт тебе столько радости, сколько снежинок в зимнем небе. Пусть каждый день будет наполнен теплом, улыбками и приятными сюрпризами. Желаю крепкого здоровья, исполнения самых смелых желаний и настоящего новогоднего волшебства!`,
+  // 2
+  `{name}, с Новым годом! 🎁\n\nПусть в твоей жизни будет всё, о чём ты мечтаешь: любовь, счастье, удача и много поводов для гордости. Пусть старый год заберёт всё плохое, а новый подарит только светлое и доброе. С праздником!`,
+  // 3
+  `Милый(ая) {name}! ✨\n\nВ этот волшебный вечер хочется пожелать тебе настоящего чуда. Пусть огни гирлянд согревают душу, а аромат мандаринов напоминает о детстве. С Новым годом! Будь счастлив(а) и любим(а)!`,
+  // 4
+  `{name}! ❄️\n\nС Новым годом! Пусть он станет для тебя годом больших перемен, ярких событий и исполнения заветных желаний. Пусть рядом всегда будут верные друзья, а в доме — уют и гармония. Счастья и мира!`,
+  // 5
+  `Дорогой(ая) {name}! 🎅\n\nСпешу поздравить тебя с самым волшебным праздником — Новым годом! Пусть Дед Мороз положит под ёлку удачу, здоровье и успех. А все тревоги растают, как снежинки на ладони. С праздником!`,
+  // 6
+  `{name}, с Новым годом! 🌟\n\nЖелаю, чтобы в новом году каждый день был похож на праздник, а каждая минута — на маленькое чудо. Пусть сбудутся все мечты, а планы обязательно воплотятся в жизнь. Верь в себя и иди вперёд!`,
+  // 7
+  `Уважаемый(ая) {name}! 🎄\n\nПоздравляю тебя с наступающим Новым годом! Пусть он принесёт стабильность, благополучие и уверенность в завтрашнем дне. Желаю крепкого здоровья, семейного тепла и новых достижений. С праздником!`,
+  // 8
+  `{name}! 🎊\n\nС Новым годом! Пусть этот год будет щедрым на добрые новости, интересные встречи и яркие впечатления. Пусть всё задуманное сбудется, а начатое — принесёт плоды. Счастья тебе и твоим близким!`,
+  // 9
+  `Дорогой(ая) {name}! ☃️\n\nВ преддверии Нового года хочется пожелать тебе самого главного: мира в душе, тепла в сердце и света в доме. Пусть новый год подарит тебе много поводов для улыбок и гордости. С праздником!`,
+  // 10
+  `{name}, с праздником! 🎉\n\nПусть Новый год станет началом чего-то прекрасного. Желаю смелых идей, новых открытий и людей, которые вдохновляют. Пусть каждый день будет наполнен смыслом и радостью. С Новым годом!`,
+  // 11
+  `Милый(ая) {name}! 🎁\n\nС Новым годом! Пусть он принесёт только то, что нужно: здоровье — крепкое, любовь — настоящую, друзей — верных, счастье — большое. Пусть удача всегда будет на твоей стороне!`,
+  // 12
+  `{name}! ❄️\n\nПоздравляю с Новым годом! Желаю, чтобы этот год был полон ярких красок, добрых встреч и приятных открытий. Пусть в доме всегда будет уют, а в сердце — спокойствие и радость. С праздником!`,
+  // 13
+  `Дорогой(ая) {name}! 🎄\n\nС Новым годом! Пусть этот год подарит тебе то, чего ты давно ждёшь. Пусть сбудутся мечты, а все начинания принесут успех. Здоровья, любви и настоящего счастья!`,
+  // 14
+  `{name}, с наступающим! ✨\n\nПусть новый год станет для тебя годом великих свершений и маленьких радостей. Желаю, чтобы в душе всегда было тепло, а рядом — люди, которые ценят и любят тебя. С праздником!`,
+  // 15
+  `Милый(ая) {name}! 🎅\n\nС Новым годом! Пусть Дед Мороз исполнит самые сокровенные желания, а Снегурочка принесёт улыбки и радость. Пусть весь год будет таким же волшебным, как сегодняшний вечер!`,
+  // 16
+  `{name}! 🌟\n\nЖелаю тебе в Новом году моря позитива, океана удачи и реки вдохновения. Пусть всё, что загадано, сбудется, а всё, что задумано, — получится. С праздником!`,
+  // 17
+  `Дорогой(ая) {name}! 🎊\n\nС Новым годом! Пусть он будет добрым, светлым и мирным. Пусть в сердце живёт любовь, в доме — согласие, а на работе — успех. Счастья тебе и твоим близким!`,
+  // 18
+  `{name}, поздравляю! 🎄\n\nПусть новый год подарит тебе уверенность в завтрашнем дне и смелость для новых начинаний. Пусть каждый день приносит повод для гордости и радости. С Новым годом!`,
+  // 19
+  `Милый(ая) {name}! ☃️\n\nС Новым годом! Пусть он станет годом исполнения желаний и осуществления мечт. Желаю крепкого здоровья, верных друзей и большого личного счастья. С праздником!`,
+  // 20
+  `{name}! 🎁\n\nПусть этот Новый год запомнится тебе чередой счастливых мгновений. Желаю, чтобы в жизни было больше света, тепла и улыбок. С праздником! Будь счастлив(а)!`
+];
+
+// =====================================================
+//  ГЕНЕРАЦИЯ 20 ВАРИАНТОВ
+// =====================================================
+let variants = []; // [{text}]
+
+function generateVariants() {
+  const name = $('nameInput').value.trim();
+  if (!name) {
+    $('genStatus').textContent = '❌ Введи имя';
+    $('genStatus').className = 'status err';
+    return;
+  }
+
+  // Берём все 20 шаблонов и подставляем имя
+  variants = GREETING_TEMPLATES.map(tpl => ({
+    text: tpl.replace(/\{name\}/g, name)
+  }));
+
+  // Перемешиваем (чтобы варианты шли в случайном порядке)
+  variants.sort(() => Math.random() - 0.5);
+
+  renderVariants();
+  $('genStatus').textContent = `✅ Сгенерировано ${variants.length} вариантов для «${name}»`;
+  $('genStatus').className = 'status ok';
+
+  // Обновить превью
+  updatePreview();
+}
+
+// =====================================================
+//  ОТРИСОВКА ВАРИАНТОВ
+// =====================================================
+let selectedVariant = null;
+
+function renderVariants() {
+  const grid = $('variantsGrid');
+  if (!variants.length) {
+    grid.innerHTML = '<div class="empty">Пока пусто. Сгенерируй варианты выше.</div>';
+    return;
+  }
+
+  grid.innerHTML = variants.map((v, i) => `
+    <div class="variant-card" data-idx="${i}">
+      <div class="variant-num">Вариант ${i + 1}</div>
+      <textarea data-idx="${i}">${escapeHtml(v.text)}</textarea>
+      <div class="variant-actions">
+        <button class="btn tiny gold" data-select="${i}">✅ Выбрать</button>
+        <button class="btn tiny" data-reset="${i}">↩ Сброс</button>
+      </div>
+    </div>
+  `).join('');
+
+  // Обработчики
+  grid.querySelectorAll('textarea').forEach(ta => {
+    ta.addEventListener('input', e => {
+      const idx = parseInt(e.target.dataset.idx, 10);
+      variants[idx].text = e.target.value;
+      if (selectedVariant === idx) updatePreview();
+    });
+  });
+
+  grid.querySelectorAll('[data-select]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      const idx = parseInt(e.target.dataset.select, 10);
+      selectedVariant = idx;
+      updatePreview();
+      $('previewStatus').textContent = `Выбран вариант ${idx + 1}`;
+      $('previewStatus').className = 'status ok';
+      // Прокрутить к превью
+      $('previewCanvas').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  });
+
+  grid.querySelectorAll('[data-reset]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      const idx = parseInt(e.target.dataset.reset, 10);
+      const name = $('nameInput').value.trim() || 'друг';
+      variants[idx].text = GREETING_TEMPLATES[idx].replace(/\{name\}/g, name);
+      renderVariants();
+    });
+  });
+}
+
+// =====================================================
+//  ГЕНЕРАТОР КАРТИНОК (100+ процедурных новогодних фонов)
+// =====================================================
+// Каждая картинка — детерминированная по seed (номеру).
+// Рисуем на canvas 600x800: градиент, снежинки, ёлка/звёзды/подарки.
+
+const ART_COUNT = 120; // 120 картинок > 100
+
+function hashSeed(n) {
+  let h = 2166136261;
+  const s = String(n);
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function makeRng(seed) {
+  let a = seed >>> 0;
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// Палитры для новогодних фонов
+const ART_PALETTES = [
+  ['#0a1a2f', '#1a2a4a', '#2a3a5a', '#ffd166', '#ff6b6b', '#6bcb77'],
+  ['#1a0a1a', '#3a153a', '#5a255a', '#ffd166', '#ff9ecd', '#a0e7e5'],
+  ['#0a1a1a', '#153a3a', '#255a5a', '#ffd166', '#4ecdc4', '#ff6b6b'],
+  ['#1a0a0a', '#3a1515', '#5a2525', '#ffd166', '#ff6b6b', '#ffb347'],
+  ['#0a0a1a', '#15153a', '#25255a', '#ffd166', '#c77dff', '#6bcb77'],
+  ['#0f1a2f', '#1f2f4f', '#2f3f6f', '#ffd166', '#ff6b9d', '#4ecdc4'],
+  ['#1a1a0a', '#3a3a15', '#5a5a25', '#ffd166', '#a8e063', '#ff6b6b'],
+  ['#0a1a0f', '#153a25', '#255a35', '#ffd166', '#6bcb77', '#ffd166']
+];
+
+// Нарисовать новогодний фон на canvas (размер w×h)
+function drawArt(canvas, seedNum, w = 600, h = 800) {
+  const ctx = canvas.getContext('2d');
+  canvas.width = w;
+  canvas.height = h;
+
+  const rng = makeRng(hashSeed(seedNum));
+  const palette = ART_PALETTES[Math.floor(rng() * ART_PALETTES.length)];
+  const [c1, c2, c3, accent, accent2, accent3] = palette;
+
+  // 1. Фон-градиент
+  const grad = ctx.createLinearGradient(0, 0, w, h);
+  grad.addColorStop(0, c1);
+  grad.addColorStop(0.5, c2);
+  grad.addColorStop(1, c3);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // 2. Снежинки (много точек)
+  const flakes = 80 + Math.floor(rng() * 120);
+  for (let i = 0; i < flakes; i++) {
+    const x = rng() * w;
+    const y = rng() * h;
+    const r = rng() * 3 + 0.5;
+    const alpha = rng() * 0.8 + 0.2;
+    ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 3. Крупные снежинки (звёздочки)
+  const bigFlakes = 5 + Math.floor(rng() * 10);
+  for (let i = 0; i < bigFlakes; i++) {
+    const x = rng() * w;
+    const y = rng() * h;
+    const size = 8 + rng() * 16;
+    const alpha = rng() * 0.5 + 0.3;
+    ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
+    ctx.lineWidth = 1.5;
+    drawSnowflake(ctx, x, y, size);
+  }
+
+  // 4. Ёлка или звезда в центре (в зависимости от seed)
+  const centerX = w / 2 + (rng() - 0.5) * 100;
+  const centerY = h / 2 + (rng() - 0.5) * 100;
+
+  const shapeType = Math.floor(rng() * 4);
+  if (shapeType === 0) {
+    // Ёлка
+    drawTree(ctx, centerX, centerY + 80, 180, accent, accent2, rng);
+  } else if (shapeType === 1) {
+    // Звезда
+    drawStar(ctx, centerX, centerY, 100 + rng() * 80, accent, rng);
+  } else if (shapeType === 2) {
+    // Подарки
+    drawGifts(ctx, centerX, centerY + 100, accent, accent2, accent3, rng);
+  } else {
+    // Большая луна/шар
+    const r = 80 + rng() * 80;
+    const g = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, r * 1.5);
+    g.addColorStop(0, accent);
+    g.addColorStop(0.5, accent + '88');
+    g.addColorStop(1, accent + '00');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, r * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, r * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 5. Виньетка
+  const vig = ctx.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, h * 0.9);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.5)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, w, h);
+
+  // 6. Подпись seed
+  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  ctx.font = '11px monospace';
+  ctx.fillText('art #' + seedNum, 10, h - 10);
+}
+
+function drawSnowflake(ctx, x, y, size) {
+  ctx.save();
+  ctx.translate(x, y);
+  for (let i = 0; i < 6; i++) {
+    ctx.rotate(Math.PI / 3);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -size);
+    ctx.stroke();
+    // Веточки
+    ctx.beginPath();
+    ctx.moveTo(0, -size * 0.6);
+    ctx.lineTo(size * 0.3, -size * 0.8);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, -size * 0.6);
+    ctx.lineTo(-size * 0.3, -size * 0.8);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawTree(ctx, cx, baseY, height, color1, color2, rng) {
+  // Ствол
+  ctx.fillStyle = '#6b4a2a';
+  ctx.fillRect(cx - 10, baseY, 20, 40);
+
+  // Ярусы ёлки
+  const layers = 4;
+  for (let i = 0; i < layers; i++) {
+    const y = baseY - (i * height) / layers;
+    const halfW = (height * 0.45) * (1 - i / layers);
+    const layerH = height / layers;
+    ctx.fillStyle = i % 2 === 0 ? color1 : color2;
+    ctx.beginPath();
+    ctx.moveTo(cx, y - layerH);
+    ctx.lineTo(cx + halfW, y);
+    ctx.lineTo(cx - halfW, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Звезда на верхушке
+  drawStar(ctx, cx, baseY - height, 25, '#ffd166', rng);
+
+  // Игрушки
+  for (let i = 0; i < 8; i++) {
+    const y = baseY - height + 40 + rng() * (height - 60);
+    const x = cx + (rng() - 0.5) * (height * 0.4);
+    ctx.fillStyle = ['#ff6b6b', '#ffd166', '#6bcb77', '#4ecdc4'][Math.floor(rng() * 4)];
+    ctx.beginPath();
+    ctx.arc(x, y, 6 + rng() * 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawStar(ctx, cx, cy, size, color, rng) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  const spikes = 5;
+  const outerR = size;
+  const innerR = size * 0.45;
+  for (let i = 0; i < spikes * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = (i / (spikes * 2)) * Math.PI * 2 - Math.PI / 2;
+    const x = Math.cos(a) * r;
+    const y = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Свечение
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 1.5);
+  g.addColorStop(0, color + '66');
+  g.addColorStop(1, color + '00');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 1.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawGifts(ctx, cx, baseY, c1, c2, c3, rng) {
+  const colors = [c1, c2, c3];
+  for (let i = 0; i < 3; i++) {
+    const w = 60 + rng() * 40;
+    const h = 50 + rng() * 40;
+    const x = cx - 80 + i * 80 + (rng() - 0.5) * 20;
+    const y = baseY - h;
+    ctx.fillStyle = colors[i % 3];
+    ctx.fillRect(x - w / 2, y, w, h);
+
+    // Ленточка
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(x - 4, y, 8, h);
+    ctx.fillRect(x - w / 2, y + h / 2 - 4, w, 8);
+
+    // Бантик
+    ctx.beginPath();
+    ctx.arc(x - 10, y, 10, 0, Math.PI * 2);
+    ctx.arc(x + 10, y, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// =====================================================
+//  РЕНДЕР СЕТКИ КАРТИНОК
+// =====================================================
+let selectedArt = 0;
+
+function renderArtGrid() {
+  const grid = $('artGrid');
+  grid.innerHTML = '';
+
+  for (let i = 0; i < ART_COUNT; i++) {
+    const thumb = document.createElement('div');
+    thumb.className = 'art-thumb' + (i === selectedArt ? ' selected' : '');
+    thumb.dataset.art = i;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 150;
+    canvas.height = 150;
+    drawArt(canvas, i, 150, 150);
+
+    thumb.appendChild(canvas);
+    thumb.addEventListener('click', () => {
+      selectedArt = i;
+      document.querySelectorAll('.art-thumb').forEach(t => t.classList.remove('selected'));
+      thumb.classList.add('selected');
+      $('artStatus').textContent = `Выбрана картинка #${i + 1}`;
+      $('artStatus').className = 'status ok';
+      updatePreview();
+    });
+
+    grid.appendChild(thumb);
+  }
+}
+
+// =====================================================
+//  ПРЕВЬЮ (canvas 600×800: фон + текст)
+// =====================================================
+function updatePreview() {
+  const canvas = $('previewCanvas');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+
+  // 1. Фон-картинка
+  drawArt(canvas, selectedArt, w, h);
+
+  // 2. Текст поздравления
+  const text = selectedVariant != null && variants[selectedVariant]
+    ? variants[selectedVariant].text
+    : 'Выбери вариант поздравления — текст появится здесь';
+
+  // Разбиваем на строки по ширине
+  ctx.font = 'bold 28px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Тень для читаемости
+  ctx.shadowColor = 'rgba(0,0,0,0.7)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetX = 2;
+  ctx.shadowOffsetY = 2;
+
+  const maxWidth = w - 100;
+  const lines = wrapText(ctx, text, maxWidth);
+
+  const lineHeight = 36;
+  const totalHeight = lines.length * lineHeight;
+  let startY = h / 2 - totalHeight / 2 + 20;
+
+  ctx.fillStyle = '#ffffff';
+  lines.forEach((line, i) => {
+    ctx.fillText(line, w / 2, startY + i * lineHeight);
+  });
+
+  // Сброс тени
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
+
+  $('previewStatus').textContent = selectedVariant != null
+    ? `Превью: вариант ${selectedVariant + 1}, картинка #${selectedArt + 1}`
+    : 'Выбери вариант и картинку — превью обновится';
+  $('previewStatus').className = 'status ok';
+}
+
+function wrapText(ctx, text, maxWidth) {
+  const lines = [];
+  const paragraphs = text.split('\n');
+
+  paragraphs.forEach((para, pIdx) => {
+    if (para.trim() === '') {
+      lines.push('');
+      return;
+    }
+    const words = para.split(' ');
+    let current = '';
+
+    words.forEach(word => {
+      const test = current ? current + ' ' + word : word;
+      if (ctx.measureText(test).width > maxWidth && current) {
+        lines.push(current);
+        current = word;
+      } else {
+        current = test;
+      }
+    });
+    if (current) lines.push(current);
+    // Пустая строка между абзацами
+    if (pIdx < paragraphs.length - 1 && para.trim() !== '') {
+      lines.push('');
+    }
+  });
+
+  return lines;
+}
+
+// =====================================================
+//  СКАЧИВАНИЕ PNG
+// =====================================================
+$('downloadPngBtn').addEventListener('click', () => {
+  const canvas = $('previewCanvas');
+  const link = document.createElement('a');
+  link.download = `newyear_${Date.now()}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  $('previewStatus').textContent = '✅ PNG скачан';
+  $('previewStatus').className = 'status ok';
+});
+
+// =====================================================
+//  СОХРАНЕНИЕ ПОЗДРАВЛЕНИЯ
+// =====================================================
+const LS_SAVED = 'egor_newyear_saved_v1';
+
+function saveGreeting() {
+  if (selectedVariant == null) {
+    $('previewStatus').textContent = '❌ Сначала выбери вариант';
+    $('previewStatus').className = 'status err';
+    return;
+  }
+
+  const text = variants[selectedVariant].text;
+  const saved = loadJSON(LS_SAVED, []);
+  saved.unshift({
+    text,
+    art: selectedArt,
+    ts: Date.now()
+  });
+  saveJSON(LS_SAVED, saved);
+  renderSaved();
+  $('previewStatus').textContent = '✅ Поздравление сохранено';
+  $('previewStatus').className = 'status ok';
+}
+
+function renderSaved() {
+  const list = $('savedList');
+  const saved = loadJSON(LS_SAVED, []);
+
+  if (!saved.length) {
+    list.innerHTML = '<div class="empty">Сохранённых поздравлений пока нет</div>';
+    return;
+  }
+
+  list.innerHTML = saved.slice(0, 10).map((item, i) => `
+    <div class="saved-item">
+      <div class="saved-text">
+        ${escapeHtml(item.text.slice(0, 120))}${item.text.length > 120 ? '…' : ''}
+        <div class="saved-time">${new Date(item.ts).toLocaleString('ru-RU')} • картинка #${item.art + 1}</div>
+      </div>
+      <button class="btn tiny" data-restore="${i}">↩ Восстановить</button>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('[data-restore]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      const idx = parseInt(e.target.dataset.restore, 10);
+      const saved = loadJSON(LS_SAVED, []);
+      const item = saved[idx];
+      if (!item) return;
+
+      // Восстанавливаем в варианты и картинку
+      if (!variants.length) {
+        const name = $('nameInput').value.trim() || 'друг';
+        variants = GREETING_TEMPLATES.map(tpl => ({
+          text: tpl.replace(/\{name\}/g, name)
+        }));
+      }
+      variants.push({ text: item.text });
+      selectedVariant = variants.length - 1;
+      selectedArt = item.art;
+      renderVariants();
+      renderArtGrid();
+      updatePreview();
+      $('previewStatus').textContent = '↩ Поздравление восстановлено';
+      $('previewStatus').className = 'status ok';
+    });
+  });
+}
+
+$('saveBtn').addEventListener('click', saveGreeting);
+
+// =====================================================
+//  ОБРАБОТЧИКИ
+// =====================================================
+$('generateBtn').addEventListener('click', generateVariants);
+$('nameInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); generateVariants(); }
+});
+
+$('shuffleArtBtn').addEventListener('click', () => {
+  selectedArt = Math.floor(Math.random() * ART_COUNT);
+  document.querySelectorAll('.art-thumb').forEach(t => {
+    t.classList.toggle('selected', parseInt(t.dataset.art, 10) === selectedArt);
+  });
+  $('artStatus').textContent = `🎲 Случайная картинка #${selectedArt + 1}`;
+  $('artStatus').className = 'status ok';
+  updatePreview();
+});
+
+// =====================================================
+//  СТАРТ
+// =====================================================
+renderArtGrid();
+renderSaved();
+updatePreview();
+</script>
+</body>
+</html>

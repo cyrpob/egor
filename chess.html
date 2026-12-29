@@ -154,8 +154,6 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: clamp(28px, 7vw, 52px);
-    line-height: 1;
     cursor: pointer;
     transition: background .15s;
   }
@@ -164,9 +162,7 @@
 
   .sq.selected { box-shadow: inset 0 0 0 4px #7c5cff; }
   .sq.last-move { background-image: linear-gradient(rgba(255,210,100,0.45), rgba(255,210,100,0.45)); }
-  .sq.hint {
-    box-shadow: inset 0 0 0 4px #6bcb77;
-  }
+  .sq.hint { box-shadow: inset 0 0 0 4px #6bcb77; }
   .sq.hint-target::after {
     content: '';
     position: absolute;
@@ -181,6 +177,7 @@
     width: 28%; height: 28%;
     border-radius: 50%;
     background: rgba(60,60,60,0.35);
+    pointer-events: none;
   }
   .sq.possible.capture::after {
     width: 80%; height: 80%;
@@ -192,11 +189,15 @@
   .piece {
     position: relative;
     z-index: 1;
+    width: 78%;
+    height: 78%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
     transition: transform .12s;
-    text-shadow: 0 2px 3px rgba(0,0,0,0.45);
   }
-  .piece.white { color: #ffffff; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6)); }
-  .piece.black { color: #1a1a1a; filter: drop-shadow(0 1px 2px rgba(255,255,255,0.3)); }
+  .piece svg { width: 100%; height: 100%; display: block; }
   .sq:hover .piece { transform: scale(1.08); }
 
   .coord {
@@ -205,6 +206,7 @@
     font-weight: 700;
     opacity: 0.65;
     pointer-events: none;
+    z-index: 2;
   }
   .coord.file { bottom: 2px; right: 4px; }
   .coord.rank { top: 2px; left: 4px; }
@@ -239,19 +241,22 @@
   .promo-box h3 { margin-bottom: 14px; font-size: 16px; }
   .promo-choices { display: flex; gap: 12px; }
   .promo-choices button {
-    font-size: 40px;
     width: 70px; height: 70px;
     border-radius: 14px;
     background: rgba(255,255,255,0.08);
     border: 1px solid rgba(255,255,255,0.15);
     cursor: pointer;
     transition: transform .15s, background .2s;
-    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
   }
   .promo-choices button:hover {
     transform: scale(1.1);
     background: rgba(124,92,255,0.3);
   }
+  .promo-choices button svg { width: 100%; height: 100%; }
 
   .thinking {
     display: inline-block;
@@ -317,7 +322,7 @@
     </div>
   </section>
 
-  <div class="footer">Минимакс + альфа-бета • без внешних библиотек • работает офлайн</div>
+  <div class="footer">Минимакс + альфа-бета • SVG-фигуры • работает офлайн</div>
 
 </div>
 
@@ -330,14 +335,71 @@
 
 <script>
 // =====================================================
-//  ШАХМАТЫ: ПОЛНАЯ ЛОГИКА
+//  SVG-ФИГУРЫ (всегда видны на любом устройстве)
 // =====================================================
-// Доска: массив 64, индекс 0 = a8, 63 = h1
-// Фигуры: 'P','N','B','R','Q','K' (белые) и 'p','n','b','r','q','k' (чёрные)
-
-const PIECE_UNICODE = {
-  'K': '♔', 'Q': '♕', 'R': '♖', 'B': '♗', 'N': '♘', 'P': '♙',
-  'k': '♚', 'q': '♛', 'r': '♜', 'b': '♝', 'n': '♞', 'p': '♟'
+const SVG_PIECES = {
+  // Белые
+  'K': `<svg viewBox="0 0 45 45"><g fill="#ffffff" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M22.5 6v4M20 8h5M22.5 10c-3 0-5 2-5 4.5 0 2 1 3.5 2.5 4.5-3 2-5 5-5 9 0 5 4 9 7.5 9s7.5-4 7.5-9c0-4-2-7-5-9 1.5-1 2.5-2.5 2.5-4.5 0-2.5-2-4.5-5-4.5z"/>
+    <path d="M11 39h23v3H11z"/>
+  </g></svg>`,
+  'Q': `<svg viewBox="0 0 45 45"><g fill="#ffffff" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round">
+    <circle cx="22.5" cy="7" r="2"/>
+    <circle cx="12" cy="12" r="2"/><circle cx="33" cy="12" r="2"/>
+    <circle cx="7" cy="22" r="2"/><circle cx="38" cy="22" r="2"/>
+    <path d="M9 22l3 13h21l3-13-6 6-4-10-4 10-4-10-4 10z"/>
+    <path d="M11 38h23v3H11z"/>
+  </g></svg>`,
+  'R': `<svg viewBox="0 0 45 45"><g fill="#ffffff" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M11 8h4v4h4V8h5v4h4V8h4v9l-3 2v17l3 2v3H11v-3l3-2V19l-3-2z"/>
+  </g></svg>`,
+  'B': `<svg viewBox="0 0 45 45"><g fill="#ffffff" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round">
+    <circle cx="22.5" cy="8" r="2"/>
+    <path d="M22.5 11c-5 0-8 4-8 8 0 3 2 5 4 6-3 1-6 4-6 8h20c0-4-3-7-6-8 2-1 4-3 4-6 0-4-3-8-8-8z"/>
+    <path d="M14 38h17v3H14z"/>
+  </g></svg>`,
+  'N': `<svg viewBox="0 0 45 45"><g fill="#ffffff" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M14 38l2-9c-2-1-4-4-4-7 0-4 3-7 6-9 1-2 1-4 1-6 3 1 5 4 5 7 3 1 6 4 7 9 1 5 1 10 0 15z"/>
+    <path d="M12 38h21v3H12z"/>
+    <circle cx="18" cy="18" r="1.5" fill="#1a1a1a" stroke="none"/>
+  </g></svg>`,
+  'P': `<svg viewBox="0 0 45 45"><g fill="#ffffff" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round">
+    <circle cx="22.5" cy="13" r="5"/>
+    <path d="M15 23c0-2 3-4 7.5-4s7.5 2 7.5 4c0 2-2 4-3 5h-9c-1-1-3-3-3-5z"/>
+    <path d="M14 30h17l-2 8H16z"/>
+    <path d="M12 38h21v3H12z"/>
+  </g></svg>`,
+  // Чёрные
+  'k': `<svg viewBox="0 0 45 45"><g fill="#1a1a1a" stroke="#e8e8f5" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M22.5 6v4M20 8h5M22.5 10c-3 0-5 2-5 4.5 0 2 1 3.5 2.5 4.5-3 2-5 5-5 9 0 5 4 9 7.5 9s7.5-4 7.5-9c0-4-2-7-5-9 1.5-1 2.5-2.5 2.5-4.5 0-2.5-2-4.5-5-4.5z"/>
+    <path d="M11 39h23v3H11z"/>
+  </g></svg>`,
+  'q': `<svg viewBox="0 0 45 45"><g fill="#1a1a1a" stroke="#e8e8f5" stroke-width="1.5" stroke-linejoin="round">
+    <circle cx="22.5" cy="7" r="2"/>
+    <circle cx="12" cy="12" r="2"/><circle cx="33" cy="12" r="2"/>
+    <circle cx="7" cy="22" r="2"/><circle cx="38" cy="22" r="2"/>
+    <path d="M9 22l3 13h21l3-13-6 6-4-10-4 10-4-10-4 10z"/>
+    <path d="M11 38h23v3H11z"/>
+  </g></svg>`,
+  'r': `<svg viewBox="0 0 45 45"><g fill="#1a1a1a" stroke="#e8e8f5" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M11 8h4v4h4V8h5v4h4V8h4v9l-3 2v17l3 2v3H11v-3l3-2V19l-3-2z"/>
+  </g></svg>`,
+  'b': `<svg viewBox="0 0 45 45"><g fill="#1a1a1a" stroke="#e8e8f5" stroke-width="1.5" stroke-linejoin="round">
+    <circle cx="22.5" cy="8" r="2"/>
+    <path d="M22.5 11c-5 0-8 4-8 8 0 3 2 5 4 6-3 1-6 4-6 8h20c0-4-3-7-6-8 2-1 4-3 4-6 0-4-3-8-8-8z"/>
+    <path d="M14 38h17v3H14z"/>
+  </g></svg>`,
+  'n': `<svg viewBox="0 0 45 45"><g fill="#1a1a1a" stroke="#e8e8f5" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M14 38l2-9c-2-1-4-4-4-7 0-4 3-7 6-9 1-2 1-4 1-6 3 1 5 4 5 7 3 1 6 4 7 9 1 5 1 10 0 15z"/>
+    <path d="M12 38h21v3H12z"/>
+    <circle cx="18" cy="18" r="1.5" fill="#e8e8f5" stroke="none"/>
+  </g></svg>`,
+  'p': `<svg viewBox="0 0 45 45"><g fill="#1a1a1a" stroke="#e8e8f5" stroke-width="1.5" stroke-linejoin="round">
+    <circle cx="22.5" cy="13" r="5"/>
+    <path d="M15 23c0-2 3-4 7.5-4s7.5 2 7.5 4c0 2-2 4-3 5h-9c-1-1-3-3-3-5z"/>
+    <path d="M14 30h17l-2 8H16z"/>
+    <path d="M12 38h21v3H12z"/>
+  </g></svg>`
 };
 
 const FILES = 'abcdefgh';
@@ -366,26 +428,25 @@ function initialBoard() {
 
 // ---------- Состояние игры ----------
 let board = initialBoard();
-let turn = 'w'; // 'w' или 'b'
+let turn = 'w';
 let selected = null;
-let possibleMoves = []; // [{from, to, promo?, enPassant?, castle?}]
-let lastMove = null; // {from, to}
+let possibleMoves = [];
+let lastMove = null;
 let castlingRights = { wK: true, wQ: true, bK: true, bQ: true };
-let enPassantTarget = null; // индекс или null
+let enPassantTarget = null;
 let halfmoveClock = 0;
-let moveHistory = []; // для отмены
+let moveHistory = [];
 let gameOver = false;
 let gameOverReason = '';
-let hintMove = null; // {from, to}
+let hintMove = null;
 let isThinking = false;
 
 // =====================================================
 //  ГЕНЕРАЦИЯ ХОДОВ
 // =====================================================
-// Возвращает массив ходов {from, to, promo, enPassant, castle}
 function generateMoves(bd, color, epTarget, castling) {
   const moves = [];
-  const dir = color === 'w' ? -1 : 1; // пешки
+  const dir = color === 'w' ? -1 : 1;
 
   for (let i = 0; i < 64; i++) {
     const p = bd[i];
@@ -397,23 +458,18 @@ function generateMoves(bd, color, epTarget, castling) {
     const lower = p.toLowerCase();
 
     if (lower === 'p') {
-      // Пешка: ход вперёд
       const nr = r + dir;
       if (nr >= 0 && nr < 8) {
         const fwd = idx(nr, c);
         if (!bd[fwd]) {
           addPawnMoves(moves, i, fwd, color);
-          // двойной ход с начальной позиции
           const startRow = color === 'w' ? 6 : 1;
           const nr2 = r + dir * 2;
           if (r === startRow) {
             const fwd2 = idx(nr2, c);
-            if (!bd[fwd2]) {
-              moves.push({ from: i, to: fwd2, double: true });
-            }
+            if (!bd[fwd2]) moves.push({ from: i, to: fwd2, double: true });
           }
         }
-        // Взятие по диагонали
         for (const dc of [-1, 1]) {
           const nc = c + dc;
           if (nc < 0 || nc > 7) continue;
@@ -431,9 +487,7 @@ function generateMoves(bd, color, epTarget, castling) {
         const nr = r + dr, nc = c + dc;
         if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
         const t = idx(nr, nc);
-        if (!bd[t] || isEnemy(bd[t], color)) {
-          moves.push({ from: i, to: t });
-        }
+        if (!bd[t] || isEnemy(bd[t], color)) moves.push({ from: i, to: t });
       }
     } else if (lower === 'b' || lower === 'r' || lower === 'q') {
       const dirs = [];
@@ -443,9 +497,8 @@ function generateMoves(bd, color, epTarget, castling) {
         let nr = r + dr, nc = c + dc;
         while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
           const t = idx(nr, nc);
-          if (!bd[t]) {
-            moves.push({ from: i, to: t });
-          } else {
+          if (!bd[t]) moves.push({ from: i, to: t });
+          else {
             if (isEnemy(bd[t], color)) moves.push({ from: i, to: t });
             break;
           }
@@ -459,22 +512,17 @@ function generateMoves(bd, color, epTarget, castling) {
           const nr = r + dr, nc = c + dc;
           if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
           const t = idx(nr, nc);
-          if (!bd[t] || isEnemy(bd[t], color)) {
-            moves.push({ from: i, to: t });
-          }
+          if (!bd[t] || isEnemy(bd[t], color)) moves.push({ from: i, to: t });
         }
       }
-      // Рокировка
       if (color === 'w' && r === 7 && c === 4) {
-        if (castling.wK && !bd[idx(7,5)] && !bd[idx(7,6)] &&
-            bd[idx(7,7)] === 'R' &&
+        if (castling.wK && !bd[idx(7,5)] && !bd[idx(7,6)] && bd[idx(7,7)] === 'R' &&
             !isSquareAttacked(bd, idx(7,4), 'b') &&
             !isSquareAttacked(bd, idx(7,5), 'b') &&
             !isSquareAttacked(bd, idx(7,6), 'b')) {
           moves.push({ from: i, to: idx(7,6), castle: 'K' });
         }
-        if (castling.wQ && !bd[idx(7,3)] && !bd[idx(7,2)] && !bd[idx(7,1)] &&
-            bd[idx(7,0)] === 'R' &&
+        if (castling.wQ && !bd[idx(7,3)] && !bd[idx(7,2)] && !bd[idx(7,1)] && bd[idx(7,0)] === 'R' &&
             !isSquareAttacked(bd, idx(7,4), 'b') &&
             !isSquareAttacked(bd, idx(7,3), 'b') &&
             !isSquareAttacked(bd, idx(7,2), 'b')) {
@@ -482,15 +530,13 @@ function generateMoves(bd, color, epTarget, castling) {
         }
       }
       if (color === 'b' && r === 0 && c === 4) {
-        if (castling.bK && !bd[idx(0,5)] && !bd[idx(0,6)] &&
-            bd[idx(0,7)] === 'r' &&
+        if (castling.bK && !bd[idx(0,5)] && !bd[idx(0,6)] && bd[idx(0,7)] === 'r' &&
             !isSquareAttacked(bd, idx(0,4), 'w') &&
             !isSquareAttacked(bd, idx(0,5), 'w') &&
             !isSquareAttacked(bd, idx(0,6), 'w')) {
           moves.push({ from: i, to: idx(0,6), castle: 'K' });
         }
-        if (castling.bQ && !bd[idx(0,3)] && !bd[idx(0,2)] && !bd[idx(0,1)] &&
-            bd[idx(0,0)] === 'r' &&
+        if (castling.bQ && !bd[idx(0,3)] && !bd[idx(0,2)] && !bd[idx(0,1)] && bd[idx(0,0)] === 'r' &&
             !isSquareAttacked(bd, idx(0,4), 'w') &&
             !isSquareAttacked(bd, idx(0,3), 'w') &&
             !isSquareAttacked(bd, idx(0,2), 'w')) {
@@ -499,7 +545,6 @@ function generateMoves(bd, color, epTarget, castling) {
       }
     }
   }
-
   return moves;
 }
 
@@ -507,39 +552,29 @@ function addPawnMoves(moves, from, to, color) {
   const r = rowOf(to);
   const promoRow = color === 'w' ? 0 : 7;
   if (r === promoRow) {
-    for (const promo of ['q','r','b','n']) {
-      moves.push({ from, to, promo });
-    }
+    for (const promo of ['q','r','b','n']) moves.push({ from, to, promo });
   } else {
     moves.push({ from, to });
   }
 }
 
-// Атакована ли клетка фигурами цвета enemyColor
 function isSquareAttacked(bd, sq, enemyColor) {
   const r = rowOf(sq), c = colOf(sq);
-  // Пешки
-  const pawnDir = enemyColor === 'w' ? 1 : -1; // откуда может прийти пешка
+  const pawnDir = enemyColor === 'w' ? 1 : -1;
   for (const dc of [-1, 1]) {
     const pr = r + pawnDir, pc = c + dc;
     if (pr >= 0 && pr < 8 && pc >= 0 && pc < 8) {
       const p = bd[idx(pr, pc)];
-      if (p && ((enemyColor === 'w' && p === 'P') || (enemyColor === 'b' && p === 'p'))) {
-        return true;
-      }
+      if (p && ((enemyColor === 'w' && p === 'P') || (enemyColor === 'b' && p === 'p'))) return true;
     }
   }
-  // Кони
   const knightDeltas = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
   for (const [dr, dc] of knightDeltas) {
     const nr = r + dr, nc = c + dc;
     if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
     const p = bd[idx(nr, nc)];
-    if (p && ((enemyColor === 'w' && p === 'N') || (enemyColor === 'b' && p === 'n'))) {
-      return true;
-    }
+    if (p && ((enemyColor === 'w' && p === 'N') || (enemyColor === 'b' && p === 'n'))) return true;
   }
-  // Слон/ферзь по диагонали
   for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]) {
     let nr = r + dr, nc = c + dc;
     while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
@@ -552,7 +587,6 @@ function isSquareAttacked(bd, sq, enemyColor) {
       nr += dr; nc += dc;
     }
   }
-  // Ладья/ферзь по прямой
   for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
     let nr = r + dr, nc = c + dc;
     while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
@@ -565,16 +599,13 @@ function isSquareAttacked(bd, sq, enemyColor) {
       nr += dr; nc += dc;
     }
   }
-  // Король
   for (let dr = -1; dr <= 1; dr++) {
     for (let dc = -1; dc <= 1; dc++) {
       if (dr === 0 && dc === 0) continue;
       const nr = r + dr, nc = c + dc;
       if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
       const p = bd[idx(nr, nc)];
-      if (p && ((enemyColor === 'w' && p === 'K') || (enemyColor === 'b' && p === 'k'))) {
-        return true;
-      }
+      if (p && ((enemyColor === 'w' && p === 'K') || (enemyColor === 'b' && p === 'k'))) return true;
     }
   }
   return false;
@@ -592,7 +623,6 @@ function isInCheck(bd, color) {
   return isSquareAttacked(bd, k, color === 'w' ? 'b' : 'w');
 }
 
-// Применяет ход к доске, возвращает новое состояние
 function applyMove(bd, move, castling, epTarget) {
   const nb = bd.slice();
   const piece = nb[move.from];
@@ -603,13 +633,10 @@ function applyMove(bd, move, castling, epTarget) {
     : piece;
   nb[move.from] = '';
 
-  // Взятие на проходе
   if (move.enPassant) {
     const capturedSq = idx(rowOf(move.from), colOf(move.to));
     nb[capturedSq] = '';
   }
-
-  // Рокировка — двигаем ладью
   if (move.castle === 'K') {
     const r = rowOf(move.from);
     nb[idx(r, 5)] = nb[idx(r, 7)];
@@ -621,7 +648,6 @@ function applyMove(bd, move, castling, epTarget) {
     nb[idx(r, 0)] = '';
   }
 
-  // Обновляем права рокировки
   const nc = { ...castling };
   if (piece === 'K') { nc.wK = false; nc.wQ = false; }
   if (piece === 'k') { nc.bK = false; nc.bQ = false; }
@@ -630,13 +656,11 @@ function applyMove(bd, move, castling, epTarget) {
   if (move.from === idx(0,0) || move.to === idx(0,0)) nc.bQ = false;
   if (move.from === idx(0,7) || move.to === idx(0,7)) nc.bK = false;
 
-  // Новый en passant
   const nep = move.double ? idx(rowOf(move.from) + (color === 'w' ? -1 : 1), colOf(move.from)) : null;
 
   return { board: nb, castling: nc, enPassant: nep };
 }
 
-// Легальные ходы (не оставляющие короля под шахом)
 function legalMoves(bd, color, castling, epTarget) {
   const all = generateMoves(bd, color, epTarget, castling);
   const legal = [];
@@ -652,7 +676,6 @@ function legalMoves(bd, color, castling, epTarget) {
 // =====================================================
 const PIECE_VALUE = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
 
-// Простые таблицы позиций (бонус за центр и развитие)
 const PAWN_TABLE = [
   0,0,0,0,0,0,0,0,
   50,50,50,50,50,50,50,50,
@@ -695,11 +718,10 @@ function evaluate(bd) {
     if (lower === 'p') posBonus = PAWN_TABLE[i];
     if (lower === 'n') posBonus = KNIGHT_TABLE[i];
     if (lower === 'b') posBonus = BISHOP_TABLE[i];
-
     if (isWhite(p)) score += val + posBonus;
     else score -= val + posBonus;
   }
-  return score; // положительный — в пользу белых
+  return score;
 }
 
 // =====================================================
@@ -713,14 +735,11 @@ function minimax(bd, depth, alpha, beta, maximizing, castling, epTarget) {
     if (isInCheck(bd, color)) {
       return maximizing ? -100000 + (10 - depth) : 100000 - (10 - depth);
     }
-    return 0; // пат
+    return 0;
   }
 
-  if (depth === 0) {
-    return evaluate(bd);
-  }
+  if (depth === 0) return evaluate(bd);
 
-  // Сортировка ходов: сначала взятия, потом остальные
   moves.sort((a, b) => {
     const ca = bd[a.to] ? 1 : 0;
     const cb = bd[b.to] ? 1 : 0;
@@ -750,21 +769,16 @@ function minimax(bd, depth, alpha, beta, maximizing, castling, epTarget) {
   }
 }
 
-// Поиск лучшего хода для цвета
 function findBestMove(bd, color, castling, epTarget, depth) {
   const moves = legalMoves(bd, color, castling, epTarget);
   if (moves.length === 0) return null;
 
-  // Случайный выбор на уровне 1, чтобы было интереснее
-  if (depth <= 1) {
-    return moves[Math.floor(Math.random() * moves.length)];
-  }
+  if (depth <= 1) return moves[Math.floor(Math.random() * moves.length)];
 
   const maximizing = color === 'w';
   let bestVal = maximizing ? -Infinity : Infinity;
   let bestMoves = [];
 
-  // Сортировка
   moves.sort((a, b) => {
     const ca = bd[a.to] ? 1 : 0;
     const cb = bd[b.to] ? 1 : 0;
@@ -782,12 +796,9 @@ function findBestMove(bd, color, castling, epTarget, depth) {
       else if (val === bestVal) bestMoves.push(m);
     }
   }
-
-  // Случайный выбор среди равных
   return bestMoves[Math.floor(Math.random() * bestMoves.length)];
 }
 
-// Уровни сложности → глубина поиска
 const LEVEL_DEPTH = [1, 1, 2, 2, 3, 3, 4, 4, 5, 6];
 const LEVEL_NAMES = [
   'новичок', 'лёгкий', 'средний', 'средний+', 'сложный',
@@ -803,7 +814,7 @@ function currentDepth() {
 }
 
 // =====================================================
-//  ОТРИСОВКА ДОСКИ
+//  ОТРИСОВКА ДОСКИ (с SVG-фигурами)
 // =====================================================
 function renderBoard() {
   const boardEl = $('board');
@@ -815,7 +826,6 @@ function renderBoard() {
     sq.className = 'sq ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
     sq.dataset.idx = i;
 
-    // Координаты
     if (r === 7) {
       const f = document.createElement('span');
       f.className = 'coord file';
@@ -829,33 +839,28 @@ function renderBoard() {
       sq.appendChild(rk);
     }
 
-    // Подсветка последнего хода
     if (lastMove && (i === lastMove.from || i === lastMove.to)) {
       sq.classList.add('last-move');
     }
 
-    // Подсветка подсказки
     if (hintMove && (i === hintMove.from || i === hintMove.to)) {
       sq.classList.add('hint');
       if (i === hintMove.to) sq.classList.add('hint-target');
     }
 
-    // Выделение выбранной клетки
     if (selected === i) sq.classList.add('selected');
 
-    // Возможные ходы
     const mv = possibleMoves.find(m => m.to === i);
     if (mv) {
       sq.classList.add('possible');
       if (board[i]) sq.classList.add('capture');
     }
 
-    // Фигура
     const p = board[i];
     if (p) {
       const pieceEl = document.createElement('span');
-      pieceEl.className = 'piece ' + (isWhite(p) ? 'white' : 'black');
-      pieceEl.textContent = PIECE_UNICODE[p];
+      pieceEl.className = 'piece';
+      pieceEl.innerHTML = SVG_PIECES[p] || '';
       sq.appendChild(pieceEl);
     }
 
@@ -870,18 +875,13 @@ function renderBoard() {
 function onSquareClick(i) {
   if (gameOver || isThinking) return;
 
-  // Клик по возможному ходу
   const mv = possibleMoves.find(m => m.to === i);
   if (mv) {
-    if (mv.promo) {
-      showPromotion(mv);
-    } else {
-      makeMove(mv);
-    }
+    if (mv.promo) showPromotion(mv);
+    else makeMove(mv);
     return;
   }
 
-  // Клик по своей фигуре
   const p = board[i];
   if (p && ((turn === 'w' && isWhite(p)) || (turn === 'b' && isBlack(p)))) {
     selected = i;
@@ -891,7 +891,6 @@ function onSquareClick(i) {
     return;
   }
 
-  // Клик по пустой клетке — сброс
   selected = null;
   possibleMoves = [];
   renderBoard();
@@ -906,12 +905,10 @@ function showPromotion(move) {
   choices.innerHTML = '';
 
   const color = turn;
-  const pieces = ['q', 'r', 'b', 'n'];
-  pieces.forEach(p => {
+  ['q', 'r', 'b', 'n'].forEach(p => {
     const btn = document.createElement('button');
     const code = color === 'w' ? p.toUpperCase() : p;
-    btn.textContent = PIECE_UNICODE[code];
-    btn.style.color = color === 'w' ? '#fff' : '#1a1a1a';
+    btn.innerHTML = SVG_PIECES[code];
     btn.addEventListener('click', () => {
       overlay.classList.add('hidden');
       move.promo = p;
@@ -927,7 +924,6 @@ function showPromotion(move) {
 //  ВЫПОЛНЕНИЕ ХОДА
 // =====================================================
 function makeMove(move) {
-  // Сохраняем историю для отмены
   moveHistory.push({
     board: board.slice(),
     turn,
@@ -942,35 +938,24 @@ function makeMove(move) {
   castlingRights = res.castling;
   enPassantTarget = res.enPassant;
 
-  // Полуходовый счётчик
   const movedPiece = moveHistory[moveHistory.length - 1].board[move.from];
   const wasCapture = !!moveHistory[moveHistory.length - 1].board[move.to] || move.enPassant;
-  if (movedPiece && movedPiece.toLowerCase() === 'p' || wasCapture) {
-    halfmoveClock = 0;
-  } else {
-    halfmoveClock++;
-  }
+  if ((movedPiece && movedPiece.toLowerCase() === 'p') || wasCapture) halfmoveClock = 0;
+  else halfmoveClock++;
 
   lastMove = { from: move.from, to: move.to };
   selected = null;
   possibleMoves = [];
   hintMove = null;
 
-  // Смена хода
   turn = turn === 'w' ? 'b' : 'w';
 
   renderBoard();
   updateStatus();
 
-  // Проверка окончания
   if (checkGameOver()) return;
+  if ($('hintCheck').checked) updateHint();
 
-  // Если включена подсказка — обновить
-  if ($('hintCheck').checked) {
-    updateHint();
-  }
-
-  // Ход ИИ (чёрные)
   if (turn === 'b' && !gameOver) {
     setTimeout(aiMove, 300);
   }
@@ -995,7 +980,6 @@ function aiMove() {
       updateStatus();
       return;
     }
-
     makeMove(move);
   }, 50);
 }
@@ -1030,6 +1014,7 @@ function updateStatus() {
   const statusText = $('statusText');
   const statusBadge = $('statusBadge');
 
+  // ВСЕГДА обновляем бейдж уровня
   statusBadge.textContent = `Уровень ${currentLevel() + 1} — ${LEVEL_NAMES[currentLevel()]}`;
   statusBadge.className = 'status-badge';
 
@@ -1057,10 +1042,11 @@ function updateStatus() {
 //  ПОДСКАЗКИ ХОДОВ
 // =====================================================
 function updateHint() {
-  if (gameOver) { hintMove = null; renderBoard(); return; }
-  if (turn !== 'w') { hintMove = null; renderBoard(); return; }
-
-  // Ищем лучший ход для белых (глубина 3)
+  if (gameOver || turn !== 'w') {
+    hintMove = null;
+    renderBoard();
+    return;
+  }
   const move = findBestMove(board, 'w', castlingRights, enPassantTarget, 3);
   hintMove = move ? { from: move.from, to: move.to } : null;
   renderBoard();
@@ -1085,14 +1071,13 @@ function newGame() {
   isThinking = false;
 
   renderBoard();
-  updateStatus();
+  updateStatus(); // <-- теперь бейдж уровня обновляется
   if ($('hintCheck').checked) updateHint();
 }
 
 function undoMove() {
   if (isThinking || moveHistory.length === 0) return;
 
-  // Отменяем ход ИИ и свой (если есть)
   const steps = turn === 'w' ? 2 : 1;
   for (let s = 0; s < steps && moveHistory.length > 0; s++) {
     const prev = moveHistory.pop();
@@ -1120,15 +1105,13 @@ function undoMove() {
 // =====================================================
 $('newGameBtn').addEventListener('click', newGame);
 $('undoBtn').addEventListener('click', undoMove);
-$('levelSelect').addEventListener('change', updateStatus);
+$('levelSelect').addEventListener('change', () => {
+  updateStatus(); // обновить бейдж при смене уровня
+});
 
 $('hintCheck').addEventListener('change', () => {
-  if ($('hintCheck').checked) {
-    updateHint();
-  } else {
-    hintMove = null;
-    renderBoard();
-  }
+  if ($('hintCheck').checked) updateHint();
+  else { hintMove = null; renderBoard(); }
 });
 
 // =====================================================
